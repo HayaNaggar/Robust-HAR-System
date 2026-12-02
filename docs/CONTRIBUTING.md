@@ -15,15 +15,16 @@ pre-commit install                                      # nbstripout + large-fil
 - **Small PRs**: one feature or one study each. Aim for under ~300 changed lines; split
   bigger work.
 - CI (`pytest`) must be green before merge.
-- **Review chain:** Haya → Asmahan → Farah → Ruaa → Haya. Your PR is reviewed by the next
-  person in the chain:
+- **Review chain 1 → 2 → 3 → 4 → 1** (member numbers in docs/ROLES.md): Asmahan → Haya →
+  Farah → Ruaa → Asmahan. Your PR (and your report sections) are reviewed by the next person
+  in the chain:
 
   | Author | Reviewer |
   |---|---|
-  | Haya | Asmahan |
-  | Asmahan | Farah |
-  | Farah | Ruaa |
-  | Ruaa | Haya |
+  | Asmahan (#1) | Haya (#2) |
+  | Haya (#2) | Farah (#3) |
+  | Farah (#3) | Ruaa (#4) |
+  | Ruaa (#4) | Asmahan (#1) |
 
 - **Don't edit another owner's file without a PR they review** (ownership: docs/ROLES.md). If
   you need a change in someone else's file, open the PR and request them as an extra

@@ -1,6 +1,8 @@
-"""Linear / statistical family (owner: Asmahan): Logistic Regression, LDA, QDA, KNN.
+"""Linear / statistical family (owner: Asmahan, member 1): Logistic Regression, LDA, QDA, KNN.
 
-TODO (Asmahan):
+TODO (Asmahan). Workload: "Linear family: Logistic Regression, LDA/QDA, KNN -> Tuned models
++ results table" (7 h). Tune with the stratified protocol, report under LODO, log to
+results/experiments.csv:
 - LogReg: C sweep, L1 vs L2 (L1 doubles as feature selection, compare with Farah's selectors)
 - LDA: shrinkage "auto" vs fixed; LDA is also a strong, very fast baseline for the runtime axis
 - QDA: singular covariances with 561 features; sweep shrinkage, or use after PCA/LDA

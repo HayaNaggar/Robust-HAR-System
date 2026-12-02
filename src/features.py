@@ -6,15 +6,17 @@ applied row-by-row at inference.
 Registry ``SELECTORS``: name -> factory(**params). The name goes into configs/final.yaml and
 into the ``selector`` column of results/experiments.csv.
 
-TODO (Farah):
-- stability-based selection: keep features whose ranking is stable ACROSS devices
-  (rank per device, intersect), a cheap domain-generalisation trick
-- drop features most affected by the device shift (large Device_B vs Eval mean shift
-  measured in standardised units, docs/DATA.md)
-- MI k sweep (k = 25, 50, 100, 200, 300, all) under LODO
-- PCA variance sweep + LDA as a classifier-agnostic reducer
-- accuracy-vs-runtime study: plot accuracy against infer_ms_per_sample and
-  n_features_selected from results/experiments.csv (experiments/make_report_tables.py)
+TODO (Farah, member 3). Workload items in this file:
+- Filtering (4 h): near-zero variance + highly correlated features ("variance", "corr")
+  -> report the feature count before/after each filter
+- MI / model-importance selection (5 h): MI k sweep (k = 25, 50, 100, 200, 300, all) plus
+  model-importance selection (SelectFromModel on RF/LightGBM importances, to add); keep
+  features whose ranking is stable across both devices (rank per group, intersect)
+  -> selector + ranked list
+- PCA / LDA projection comparison (4 h): PCA variance sweep vs LDA -> comparison table
+- Accuracy-vs-runtime study (4 h): plot number of features vs accuracy vs ms/sample from
+  results/experiments.csv (n_features_selected, infer_ms_per_sample columns;
+  experiments/make_report_tables.py) -> report figure
 """
 from __future__ import annotations
 

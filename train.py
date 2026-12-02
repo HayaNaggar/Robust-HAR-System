@@ -7,6 +7,14 @@
 Reads configs/final.yaml, fits on the groups listed in ``train_groups``, and saves the WHOLE
 fitted sklearn Pipeline with joblib. A metadata sidecar (models/final_model.json) records
 the config, library versions and git commit for traceability.
+
+TODO (Ruaa, member 4):
+- Final model selection & ensembling across all 4 families (5 h): lead the model-freeze
+  meeting (Wed 9 Dec) and fill configs/final.yaml. For an ensemble, register a
+  VotingClassifier/StackingClassifier factory in src/models/ so it still goes through
+  build_pipeline and stays one Pipeline in final_model.pkl
+- BONUS: Hugging Face Spaces deployment (2 h): load models/final_model.pkl in a small app;
+  put the live link in readme.md and the report
 """
 from __future__ import annotations
 

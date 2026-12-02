@@ -1,10 +1,13 @@
 """Metrics, confusion matrices and per-device / per-class reports (owner: Ruaa).
 
-TODO (Ruaa):
-- error analysis helpers: most-confused class pairs (Sitting<->Standing is the classic one)
-- per-device confusion matrices side by side for the Results section
-- calibration / confidence analysis on misclassified samples
-- runtime-vs-accuracy plot from results/experiments.csv (with Farah)
+TODO (Ruaa, member 4). Workload: "Evaluation module (accuracy, macro-F1, confusion matrix,
+per-device/per-class reports) + cross-device experiment: train on Device_A -> test on
+Device_B and the reverse; analyse which classes break" (6 h). Metrics, per-class /
+per-group reports and the confusion-matrix plot are done. Remaining:
+- cross-device experiment (experiments/cross_device_errors.py). With the current archive
+  that is Device_B <-> Eval (Device_A is empty, docs/DECISIONS.md D4)
+- which classes break: per-device confusion matrices side by side + most-confused class
+  pairs (Sitting <-> Standing is the classic one) for the error-analysis section
 """
 from __future__ import annotations
 

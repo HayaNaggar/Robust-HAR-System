@@ -52,24 +52,31 @@ data/raw/radar_project_data/
 
 Mildly imbalanced (largest/smallest ≈ 1.46 on Device_B, 1.45 on Eval). Report macro-F1 next to accuracy.
 
-## Device shift: first look (Device_B vs Eval)
+## Device shift (Device_B vs Eval)
 
-Measured feature by feature over all rows (`|d|` = mean difference in units of Device_B std):
+Full analysis and report figures: `notebooks/HA_01_eda.ipynb` → `results/figures/eda_*.png`.
 
-- **Columns 0–100 (a contiguous block of 101 features) carry a large constant offset**:
-  around 9.4–10.8 in Device_B and about 5 lower in Eval (difference −4.8 to −5.1 on every
-  column of the block). All other columns lie in roughly [−19, 19] on both and do not shift
-  this way.
-- **Sensitivity/variance differences**: 96 columns have an Eval/Device_B std ratio > 2 or
-  < 0.5, almost all inside block 0–100 (ratios of 10× to 140×). That looks like a different
-  gain plus noise on that block.
-- Outside the block the distributions are close (median |d| = 0.02; 90th percentile 1.9).
-- Effect on a naive model: StandardScaler + LogisticRegression trained on Device_B reaches
+- **The shift is confined to one contiguous block, columns 0–100 (101 features).** Outside
+  it the two groups are essentially identical: median |d| ≈ 0.015, std ratio ≈ 0.97, and the
+  quantile map is ≈ identity. A device classifier is at chance (≈ 0.50) without the block.
+- **What it is: one offset per sample, added to the whole block.** Device_B's block sits
+  around +10 (values 9.4–10.8). In Eval, **exactly half the rows (50.0 %) are at the same
+  level and half are shifted by −10.00**. The −5 "mean shift" seen per column is only the
+  average of these two modes, and the 10–140× std ratios come from the same mixture, not from
+  a sensor gain. All block columns of a row move together (residual correlation ≈ 0.89).
+- The low-offset share is 47–52 % in every class, so the offset carries no activity
+  information and is a calibration artefact.
+- Not an outlier problem: 26.5 % of Eval block values have |z| > 5 against Device_B, versus
+  0.2 % outside the block (same as Device_B).
+- **Effect on a naive model:** StandardScaler + LogisticRegression trained on Device_B reaches
   **99.9 % train accuracy but 63.9 % on the 3,090 Eval samples** (`infer.py` on
-  `eval_data/data`, Wed 2 Dec). Handling this shift is the whole project.
-
-Next EDA steps (Haya, `notebooks/HA_01_eda.ipynb`): per-class shift, per-block shift, PCA/t-SNE
-coloured by device, and whether the shift is a pure affine transform (`a·x + b`) per column.
+  `eval_data/data`, Wed 2 Dec).
+- **First single-row fix (exploration, LogReg, LODO; not yet logged):** subtracting each
+  row's own block mean from the block raises LODO accuracy from 0.761 to **≈ 0.917** (Eval
+  0.638 → 0.937). Dropping the block gives ≈ 0.912. Per-sample z-scoring (also dividing by
+  the row std) collapses to ≈ 0.36. Asmahan's ablation will log the official numbers.
+- Caveat: we see only one other device. Hidden test devices may use other offset levels or
+  shift other blocks, so the fix must not assume the {0, −10} levels.
 
 ## How the code uses it
 

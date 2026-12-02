@@ -10,6 +10,13 @@ Layout (see docs/DATA.md):
 
 ``<root>`` defaults to ``configs/cv.yaml: data.root``; override with env var ``HAR_DATA_ROOT``
 or the ``root=`` argument (tests use a synthetic root).
+
+TODO (Haya, member 2). Workload items besides this loader (done, 4 h):
+- EDA (6 h): notebooks/HA_01_eda.ipynb covering class balance, per-device feature
+  distributions, offset/drift between devices; 4-5 figures in results/figures/ for the report
+- when Device_A data arrives (docs/DATA.md TO VERIFY #1), re-run the EDA and the baselines;
+  LODO picks up the third group automatically
+- Docker (5 h): test `docker build` + run on a clean machine (docs/TIMELINE.md, Wed 9 Dec)
 """
 from __future__ import annotations
 

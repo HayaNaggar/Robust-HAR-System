@@ -8,17 +8,23 @@ statistics computed within one row (per-sample normalisation) are fine.
 Each registry entry is ``name -> factory(**params)``; the name is what goes into
 configs/final.yaml and into the ``preprocess`` column of results/experiments.csv.
 
-TODO (Asmahan):
-- columns 0-100 carry a large constant offset that changes across devices (docs/DATA.md):
-  try offset-invariant handling for that block (per-sample centring of the block, dropping
-  the block's level information, or per-sample z-score of the block only)
-- per-device standardisation as a TRAINING-ONLY step (standardise each training device
-  separately before fitting) plus a single-row-compatible equivalent at test time
-- outlier handling: compare quantile clipping vs winsorising vs IsolationForest filtering
-  of training rows
-- QuantileTransformer / PowerTransformer comparison (watch per-row latency)
-- ablation study experiments/ablation_scaling.py: none / standard / robust / clip+robust /
-  per-sample, all under LODO, logged to results/experiments.csv
+TODO (Asmahan, member 1). Workload items in this file:
+- Calibration-offset handling (7 h): per-sample / per-device standardisation, mean removal
+  -> transformer + comparison.
+  * columns 0-100 carry ONE offset per sample (Eval: half the rows shifted by -10;
+    docs/DATA.md, notebooks/HA_01_eda.ipynb). In Haya's EDA, per-sample CENTRING of that
+    block (subtract the row's block mean, no division) raised LogReg LODO from 0.761 to
+    ~0.917, while z-scoring collapsed to ~0.36. Add a with_std=False option to
+    PerSampleStandardizer, register it (columns=range(101)), and run it in the ablation
+  * per-device standardisation is allowed as a TRAINING-ONLY step; the test-time path must
+    stay single-row (docs/CONTRACTS.md section 2)
+- Robust scaling + outliers (5 h): RobustScaler, QuantileTransformer, outlier
+  detection/clipping -> transformer + comparison (watch per-row latency)
+- Package preprocessing as one Pipeline step used by everyone and by infer.py (3 h): every
+  final option registered in PREPROCESSORS and passing tests/test_pipeline_contract.py
+- comparison/ablation: experiments/ablation_scaling.py (none / standard / robust /
+  clip+robust / per-sample) under LODO, logged to results/experiments.csv; this becomes
+  the robustness ablation table in the report
 """
 from __future__ import annotations
 

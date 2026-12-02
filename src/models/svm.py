@@ -1,11 +1,13 @@
-"""SVM family (owner: Haya): linear SVM and RBF SVM.
+"""SVM family (owner: Haya, member 2): linear SVM and RBF SVM.
 
-TODO (Haya):
-- tune C (linear) and C x gamma (RBF) with the stratified protocol, report under LODO
-- class_weight="balanced" vs None (Eval has fewer Walking Downstairs samples)
-- runtime: RBF predict cost grows with the number of support vectors; record
-  infer_ms_per_sample and n_support_ for the accuracy-vs-runtime study
-- probability calibration only if an ensemble needs predict_proba (it slows fit)
+TODO (Haya). Workload: "SVM family: linear & RBF, grid/random search on C, gamma ->
+Tuned SVM + results table" (8 h):
+- grid/random search on C (linear) and C x gamma (RBF) with the stratified protocol
+  (experiments/run_svm.py), then report the best settings under LODO
+- results table: log every run quoted in the report to results/experiments.csv
+- record infer_ms_per_sample for both (RBF predict cost grows with the number of support
+  vectors), as input to Farah's accuracy-vs-runtime study
+- only if the final ensemble needs predict_proba: probability=True (slows fit)
 """
 from __future__ import annotations
 

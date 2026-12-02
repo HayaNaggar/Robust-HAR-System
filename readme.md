@@ -130,12 +130,12 @@ Start with [docs/CONTRACTS.md](docs/CONTRACTS.md): the shared interfaces everyon
 
 ## Team
 
-| Member | Module | Model family | Report sections |
-|---|---|---|---|
-| Haya | Data, device-shift EDA, CV protocol, packaging (Docker, readme) | SVM (linear + RBF) | Abstract, Intro, System Overview, Conclusion |
-| Asmahan | Preprocessing & robustness (offsets, robust scaling, outliers, augmentation) | LogReg, LDA/QDA, KNN | Exp. Setup → Preprocessing; related work on robustness |
-| Farah | Feature selection & dimensionality reduction, accuracy-vs-runtime study | RF, XGBoost/LightGBM | Exp. Setup → Feature selection, CV strategy, hyperparameters |
-| Ruaa | Evaluation, cross-device experiments, infer.py, final model selection | MLP, 1D-CNN | Results, error analysis, Workload Distribution |
+| # | Member | Module | Model family | Report sections |
+|---|---|---|---|---|
+| 1 | Asmahan Ibrahim Yosef | Preprocessing & robustness (offsets, robust scaling, outliers, augmentation) | LogReg, LDA/QDA, KNN | Exp. Setup → Preprocessing; related work on robustness |
+| 2 | Haya Ahmed Abdelsalam | Data, device-shift EDA, CV protocol, packaging (Docker, readme) | SVM (linear + RBF) | Abstract, Intro, System Overview, Conclusion |
+| 3 | Farah Ahmed Galal | Feature selection & dimensionality reduction, accuracy-vs-runtime study | RF, XGBoost/LightGBM | Exp. Setup → Feature selection, CV strategy, hyperparameters |
+| 4 | Ruaa Amr Farouk | Evaluation, cross-device experiments, infer.py, final model selection | MLP, 1D-CNN | Results, error analysis, Workload Distribution |
 
 Full roles, file ownership and hours: [docs/ROLES.md](docs/ROLES.md). Schedule:
 [docs/TIMELINE.md](docs/TIMELINE.md). How we work: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).

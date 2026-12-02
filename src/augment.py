@@ -9,11 +9,12 @@ Simulated device = per-feature gain (shared by all rows of one copy, like one ph
 sensitivity) + per-feature offset (calibration) + per-sample Gaussian noise. Offsets and
 noise are scaled by each feature's training std.
 
-TODO (Asmahan):
-- restrict gain/offset to physically meaningful blocks (e.g. columns 0-100, docs/DATA.md)
-- fit gain/offset ranges to the shift actually observed between Device_B and Eval
-- drift simulation (slowly varying offset), mixup between devices
-- ablation: n_copies x strength under LODO, logged to results/experiments.csv
+TODO (Asmahan, member 1). Workload: "Augmentation simulating unseen devices (random gain,
+offset, noise on features) -> src/augment.py + ablation" (5 h):
+- set gain/offset ranges from the shift actually observed between Device_B and Eval
+  (Haya's EDA, docs/DATA.md); try restricting them to columns 0-100
+- ablation: n_copies x gain/offset/noise strength under LODO, logged to
+  results/experiments.csv
 """
 from __future__ import annotations
 
