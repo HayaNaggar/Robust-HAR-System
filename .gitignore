@@ -1,0 +1,42 @@
+# ---- Data: NEVER commit (see data/README.md) ----
+data/*
+!data/README.md
+
+# ---- Model artifacts: final_model.pkl is shipped inside the submission zip, not git ----
+models/*
+!models/.gitkeep
+
+# ---- infer.py outputs / scratch dirs ----
+results.txt
+time.txt
+out/
+tmp/
+
+# ---- Submission archives ----
+*.zip
+*.7z
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ---- Notebooks ----
+.ipynb_checkpoints/
+
+# ---- Editors / OS ----
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ---- Local Claude settings ----
+.claude/settings.local.json

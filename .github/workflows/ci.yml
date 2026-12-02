@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      # The real data is never in the repo. Tests build a synthetic dataset with the same
+      # layout (src/synthetic.py), and real-data tests are skipped.
+      - name: Run tests (synthetic data)
+        env:
+          HAR_DATA_ROOT: ${{ runner.temp }}/no-real-data
+        run: pytest -q
+
+      - name: End-to-end smoke test (synthetic)
+        env:
+          HAR_DATA_ROOT: ${{ runner.temp }}/synthetic
+        run: |
+          python -c "from src.synthetic import make_synthetic_dataset; make_synthetic_dataset('${{ runner.temp }}/synthetic')"
+          python train.py
+          python scripts/make_fake_test_dir.py --k 24 --out out/fake_test
+          mkdir -p out/run && cd out/run
+          python ../../infer.py ../fake_test/data
+          python ../../scripts/check_output_format.py --data-dir ../fake_test/data --ground-truth ../fake_test/ground_truth.txt

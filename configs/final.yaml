@@ -1,0 +1,23 @@
+# The ONE pipeline that train.py fits and ships as models/final_model.pkl.
+# Owner: Ruaa. Placeholder baseline until the model-freeze meeting (Wed 9 Dec).
+# Every value here must point to a row in results/experiments.csv (put the row's
+# timestamp in `evidence` at freeze time).
+name: baseline_standard_logreg
+evidence: null
+
+# Groups (from src.data.load_all) to fit on. "Eval" is the labelled eval set. Adding it
+# to training is a team decision (docs/DECISIONS.md, D4); default is NO.
+train_groups: [Device_A, Device_B]
+
+preprocess:
+  name: standard        # key in src.preprocess.PREPROCESSORS
+  params: {}
+select:
+  name: none            # key in src.features.SELECTORS
+  params: {}
+model:
+  name: logreg          # key in src.models.REGISTRY
+  params: {}
+# Optional device-simulation augmentation (src.augment.AugmentWrapper), e.g.
+# augment: {n_copies: 2, gain_std: 0.1, offset_std: 0.2, noise_std: 0.01}
+augment: null

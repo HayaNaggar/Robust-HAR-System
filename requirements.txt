@@ -1,0 +1,16 @@
+# Pinned runtime + training dependencies. Target interpreter: Python 3.11 (python:3.11-slim).
+# Every pin below was checked to have a Python 3.11 manylinux wheel. Several newer releases
+# (scipy>=1.18, xgboost>=3.3) need Python >=3.12, so do not bump pins without re-checking.
+# IMPORTANT: train the final model with THESE versions. A pickle made with a different
+# scikit-learn/xgboost/lightgbm/torch version may fail to load inside Docker.
+--extra-index-url https://download.pytorch.org/whl/cpu
+numpy==2.2.6
+pandas==3.0.6
+scipy==1.17.1
+scikit-learn==1.9.1
+joblib==1.6.0
+xgboost==3.2.0
+lightgbm==4.7.0
+torch==2.15.0
+PyYAML==6.0.3
+matplotlib==3.10.6

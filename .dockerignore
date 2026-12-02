@@ -1,0 +1,24 @@
+# Only infer.py, train.py, src/, configs/ and models/ are needed in the image.
+.git
+.github
+.venv
+venv
+data
+notebooks
+results
+report
+literature
+docs
+experiments
+tests
+scripts
+out
+tmp
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ipynb_checkpoints
+*.zip
+*.7z
+results.txt
+time.txt
