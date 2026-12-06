@@ -11,8 +11,8 @@ noise are scaled by each feature's training std.
 
 TODO (Asmahan, member 1). Workload: "Augmentation simulating unseen devices (random gain,
 offset, noise on features) -> src/augment.py + ablation" (5 h):
-- set gain/offset ranges from the shift actually observed between Device_A and Device_B
-  (EDA to be redone on the current data, docs/DATA.md); try restricting them to columns 0-100
+- ``mode="block"`` simulates what the current data shows: one offset shared by a contiguous
+  block, plus block noise, gain and drift, at RANDOM positions and independent of the class
 - ablation: n_copies x gain/offset/noise strength under LODO, logged to
   results/experiments.csv
 """
@@ -38,10 +38,52 @@ def simulate_device(X: np.ndarray, rng: np.random.Generator, gain_std: float = 0
     return X
 
 
+def simulate_block_damage(X: np.ndarray, rng: np.random.Generator, offset_max: float = 20.0,
+                          block_noise_max: float = 5.0, gain_range: float = 0.2,
+                          drift_max: float = 1.0, block_width: tuple[int, int] = (40, 200),
+                          p: float = 0.7) -> np.ndarray:
+    """Return a copy of X where every ROW gets its own random damage, in raw feature units.
+
+    Each of these is applied with probability ``p``: gain on the whole row (1 +- gain_range);
+    one offset on a random contiguous block; a linear drift (0 to +-drift_max) across a block;
+    Gaussian noise with a random level on a block. Labels are never used, so the noise level
+    carries no class information.
+    """
+    X = np.array(X, dtype=np.float64, copy=True)
+    d = X.shape[1]
+    lo, hi = min(block_width[0], d), min(block_width[1], d)
+
+    def block():
+        w = int(rng.integers(lo, hi + 1))
+        start = int(rng.integers(0, d - w + 1))
+        return slice(start, start + w), w
+
+    for row in X:
+        if rng.random() < p:
+            row *= rng.uniform(1 - gain_range, 1 + gain_range)
+        if rng.random() < p:
+            s, _ = block()
+            row[s] += rng.uniform(-offset_max, offset_max)
+        if rng.random() < p:
+            s, w = block()
+            row[s] += np.linspace(0.0, rng.uniform(-drift_max, drift_max), w)
+        if rng.random() < p:
+            s, w = block()
+            row[s] += rng.normal(0.0, 1.0, w) * rng.uniform(0.0, block_noise_max)
+    return X
+
+
 def augment_dataset(X, y, n_copies: int = 1, gain_std: float = 0.1, offset_std: float = 0.1,
                     noise_std: float = 0.01, columns=None, random_state: int | None = None,
-                    include_original: bool = True):
-    """Stack ``n_copies`` simulated-device copies (plus the original) of (X, y)."""
+                    include_original: bool = True, mode: str = "feature",
+                    block_params: dict | None = None):
+    """Stack ``n_copies`` simulated-device copies (plus the original) of (X, y).
+
+    ``mode="feature"``: simulate_device (gain_std, offset_std, noise_std, columns).
+    ``mode="block"``: simulate_block_damage (``block_params``); the other strengths are unused.
+    """
+    if mode not in ("feature", "block"):
+        raise ValueError(f"Unknown augmentation mode {mode!r}; choose 'feature' or 'block'")
     rng = np.random.default_rng(get_seed() if random_state is None else random_state)
     X = np.asarray(X, dtype=np.float64)
     y = np.asarray(y)
@@ -49,7 +91,10 @@ def augment_dataset(X, y, n_copies: int = 1, gain_std: float = 0.1, offset_std: 
     Xs = [X] if include_original else []
     ys = [y] if include_original else []
     for _ in range(n_copies):
-        Xs.append(simulate_device(X, rng, gain_std, offset_std, noise_std, columns, feat_sd))
+        if mode == "block":
+            Xs.append(simulate_block_damage(X, rng, **(block_params or {})))
+        else:
+            Xs.append(simulate_device(X, rng, gain_std, offset_std, noise_std, columns, feat_sd))
         ys.append(y)
     return np.vstack(Xs).astype(np.float32), np.concatenate(ys)
 
@@ -59,7 +104,8 @@ class AugmentWrapper(ClassifierMixin, BaseEstimator):
 
     def __init__(self, estimator, n_copies: int = 1, gain_std: float = 0.1,
                  offset_std: float = 0.1, noise_std: float = 0.01, columns=None,
-                 random_state: int | None = None):
+                 random_state: int | None = None, mode: str = "feature",
+                 block_params: dict | None = None):
         self.estimator = estimator
         self.n_copies = n_copies
         self.gain_std = gain_std
@@ -67,10 +113,13 @@ class AugmentWrapper(ClassifierMixin, BaseEstimator):
         self.noise_std = noise_std
         self.columns = columns
         self.random_state = random_state
+        self.mode = mode
+        self.block_params = block_params
 
     def fit(self, X, y):
         Xa, ya = augment_dataset(X, y, self.n_copies, self.gain_std, self.offset_std,
-                                 self.noise_std, self.columns, self.random_state)
+                                 self.noise_std, self.columns, self.random_state,
+                                 mode=self.mode, block_params=self.block_params)
         self.estimator_ = clone(self.estimator).fit(Xa, ya)
         self.classes_ = getattr(self.estimator_, "classes_", np.unique(y))
         self.n_features_in_ = np.asarray(X).shape[1]
