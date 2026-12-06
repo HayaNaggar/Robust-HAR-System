@@ -43,3 +43,25 @@ Newest last. Each entry: date, decision, why, who. Changing a decision = a new e
 - **Why:** The spec fixes Docker on python:3.11-slim. The final model must be trained with
   the pinned versions.
 - **Who:** Haya.
+
+### D6 (Sun 6 Dec 2026, PENDING TEAM DECISION): how to select hyperparameters under device shift
+- **Context:** D1 says to tune with stratified CV. The SVM study (`experiments/run_svm.py`,
+  `results/svm_grid.csv`, `results/figures/svm_rbf_grid_*.png`) shows that stratified CV
+  picks settings that fail across devices:
+  - RBF SVM (block_centre): stratified picks C=10, gamma=1e-3 (0.947 stratified), which
+    scores **0.475 under LODO**. The LODO-best is C=100, gamma=1e-5 (**0.926 LODO**,
+    0.935 stratified).
+  - Stratified accuracy is ~0.93–0.95 for almost the whole grid, so it barely separates
+    the settings. LODO separates them strongly.
+  - Linear SVM is far less sensitive: stratified picks C=0.1 (0.926 LODO) and LODO picks
+    C=0.01 (0.937 LODO).
+- **Options:**
+  1. Keep D1 (stratified). This is clean, but for RBF it is demonstrably wrong.
+  2. Select by LODO. Right for robustness, but LODO is then also the reported score, so it
+     is optimistic. With only 2 groups, there is no independent check.
+  3. Select by LODO, but within a stratified-tolerance band (e.g. within 1 % of the best
+     stratified score), and say clearly in the report that LODO numbers of tuned models
+     are selection-biased.
+- **Proposal (Haya):** option 3 for every family, re-run once Device_A data arrives (which
+  gives a third, independent fold).
+- **Who:** to decide at the Sun 6 Dec sync.

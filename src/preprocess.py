@@ -37,10 +37,16 @@ from sklearn.utils.validation import check_is_fitted, validate_data
 
 class PerSampleStandardizer(TransformerMixin, BaseEstimator):
     """Z-score each ROW across its features (or across ``columns`` only). Stateless, so it
-    removes per-sample offset/gain without any test-time device statistics."""
+    removes per-sample offset/gain without any test-time device statistics.
 
-    def __init__(self, columns=None, eps: float = 1e-8):
+    ``with_std=False`` only centres (subtracts the row's mean over ``columns``). That
+    removes a per-sample offset shared by the block but keeps the row's scale, which carries
+    class information (EDA: centring the 0-100 block -> LODO ~0.92, z-scoring -> ~0.36).
+    """
+
+    def __init__(self, columns=None, with_std: bool = True, eps: float = 1e-8):
         self.columns = columns
+        self.with_std = with_std
         self.eps = eps
 
     def fit(self, X, y=None):
@@ -53,8 +59,10 @@ class PerSampleStandardizer(TransformerMixin, BaseEstimator):
         cols = slice(None) if self.columns is None else np.asarray(self.columns)
         block = X[:, cols]
         mu = block.mean(axis=1, keepdims=True)
-        sd = block.std(axis=1, keepdims=True)
-        X[:, cols] = (block - mu) / (sd + self.eps)
+        if self.with_std:
+            X[:, cols] = (block - mu) / (block.std(axis=1, keepdims=True) + self.eps)
+        else:
+            X[:, cols] = block - mu
         return X
 
 
@@ -101,6 +109,16 @@ def make_per_sample(columns=None):
     return PerSampleStandardizer(columns=columns)
 
 
+OFFSET_BLOCK = tuple(range(101))  # columns 0-100: per-sample calibration offset (docs/DATA.md)
+
+
+def make_block_centre(columns=OFFSET_BLOCK):
+    """Centre the offset block per sample, then StandardScaler (single-row compatible).
+    Added by Haya for the SVM study from the EDA result; Asmahan owns the final version."""
+    return Pipeline([("centre", PerSampleStandardizer(columns=list(columns), with_std=False)),
+                     ("scale", StandardScaler())])
+
+
 PREPROCESSORS = {
     "none": make_none,
     "standard": make_standard,
@@ -108,4 +126,5 @@ PREPROCESSORS = {
     "clip_standard": make_clip_standard,
     "clip_robust": make_clip_robust,
     "per_sample": make_per_sample,
+    "block_centre": make_block_centre,
 }
