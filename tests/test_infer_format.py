@@ -35,7 +35,7 @@ def test_end_to_end(tmp_path, synthetic_root, repo_root):
     assert model.exists() and model.with_suffix(".json").exists()
 
     fake = tmp_path / "fake"
-    _run([repo_root / "scripts" / "make_fake_test_dir.py", "--k", "13", "--group", "Eval",
+    _run([repo_root / "scripts" / "make_fake_test_dir.py", "--k", "13", "--group", "Device_B",
           "--data-root", synthetic_root, "--out", fake], cwd=repo_root)
 
     out = tmp_path / "out"

@@ -5,8 +5,7 @@
 name: baseline_standard_logreg
 evidence: null
 
-# Groups (from src.data.load_all) to fit on. "Eval" is the labelled eval set. Adding it
-# to training is a team decision (docs/DECISIONS.md, D4); default is NO.
+# Devices (groups from src.data.load_all) to fit on.
 train_groups: [Device_A, Device_B]
 
 preprocess:

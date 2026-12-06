@@ -11,11 +11,12 @@ configs/final.yaml and into the ``preprocess`` column of results/experiments.csv
 TODO (Asmahan, member 1). Workload items in this file:
 - Calibration-offset handling (7 h): per-sample / per-device standardisation, mean removal
   -> transformer + comparison.
-  * columns 0-100 carry ONE offset per sample (Eval: half the rows shifted by -10;
-    docs/DATA.md, notebooks/HA_01_eda.ipynb). In Haya's EDA, per-sample CENTRING of that
-    block (subtract the row's block mean, no division) raised LogReg LODO from 0.761 to
-    ~0.917, while z-scoring collapsed to ~0.36. Add a with_std=False option to
-    PerSampleStandardizer, register it (columns=range(101)), and run it in the ablation
+  * columns 0-100 carry a calibration offset (docs/DATA.md, notebooks/HA_01_eda.ipynb).
+    NOTE: the EDA numbers there (per-sample CENTRING of the block raising LogReg LODO from
+    0.761 to ~0.917, z-scoring collapsing to ~0.36) came from the discarded archive
+    (Device_B vs Eval) and must be re-checked on the current Device_A/Device_B data. Add a
+    with_std=False option to PerSampleStandardizer, register it (columns=range(101)), and
+    run it in the ablation
   * per-device standardisation is allowed as a TRAINING-ONLY step; the test-time path must
     stay single-row (docs/CONTRACTS.md section 2)
 - Robust scaling + outliers (5 h): RobustScaler, QuantileTransformer, outlier

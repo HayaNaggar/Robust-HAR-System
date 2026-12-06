@@ -21,9 +21,8 @@ def repo_root() -> Path:
 
 @pytest.fixture(scope="session")
 def synthetic_root(tmp_path_factory) -> Path:
-    """Device_A + Device_B (15 rows/class each) + Eval (4 rows/class), 561 features."""
-    return make_synthetic_dataset(tmp_path_factory.mktemp("har_data"), n_per_class=15,
-                                  n_eval_per_class=4, seed=0)
+    """Device_A + Device_B (15 rows/class each), 561 features."""
+    return make_synthetic_dataset(tmp_path_factory.mktemp("har_data"), n_per_class=15, seed=0)
 
 
 @pytest.fixture(scope="session")
@@ -37,8 +36,8 @@ def small_arrays():
 
 def real_data_available() -> bool:
     root = data_root()
-    return (root / "student_realease").is_dir()
+    return (root / "Device_A").is_dir() and (root / "Device_B").is_dir()
 
 
 requires_real_data = pytest.mark.skipif(not real_data_available(),
-                                        reason="real dataset not extracted under data/raw")
+                                        reason="real dataset not found under data/raw")

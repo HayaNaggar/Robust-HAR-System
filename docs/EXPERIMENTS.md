@@ -76,11 +76,8 @@ python train.py
 python scripts/make_fake_test_dir.py --k 200
 cd out && python ../infer.py fake_test/data && python ../scripts/check_output_format.py \
     --data-dir fake_test/data --ground-truth fake_test/ground_truth.txt
-# full labelled eval set (3,090 samples):
-python ../infer.py ../data/raw/radar_project_data/eval_data/data && python ../scripts/check_output_format.py \
-    --data-dir ../data/raw/radar_project_data/eval_data/data \
-    --ground-truth ../data/raw/radar_project_data/eval_data/ground_truth.txt
 ```
 
-Note: if `Eval` is in `train_groups`, the eval-set accuracy is training accuracy, not a
-generalisation estimate.
+Note: both devices are in `train_groups`, so the accuracy printed here is training accuracy,
+not a generalisation estimate. The check only verifies the output format, the file ordering
+and the timing. Use LODO (`src/cv.py`) for generalisation numbers.

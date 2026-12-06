@@ -17,15 +17,14 @@ X, y, groups, feature_names = load_all()
 |---|---|---|
 | `X` | `np.ndarray (n, 561) float32` | features, in file column order |
 | `y` | `np.ndarray (n,) int64` | labels 0–5 (`src.data.CLASS_NAMES`) |
-| `groups` | `np.ndarray (n,) str` | `"Device_A"`, `"Device_B"`, `"Eval"` |
+| `groups` | `np.ndarray (n,) str` | `"Device_A"`, `"Device_B"` |
 | `feature_names` | `list[str]` | `"0"` … `"560"` |
 
 - **Everyone loads data only through `load_all()`.** Nobody calls `pd.read_csv` on the raw
   files in experiment code.
 - It is 561 features, not 562; the 562nd CSV column is the label (docs/DATA.md).
-- Empty or missing device folders are skipped with a warning. `Eval` is the labelled
-  `eval_data/` set, included when `configs/cv.yaml: data.include_eval_as_group: true`.
-- Root: `configs/cv.yaml: data.root`, overridable by `$HAR_DATA_ROOT` or `load_all(root=...)`.
+- Empty or missing device folders are skipped with a warning.
+- Root: `configs/cv.yaml: data.root` (`data/raw`, holding `Device_A/` and `Device_B/`), overridable by `$HAR_DATA_ROOT` or `load_all(root=...)`.
 
 ## 2. Pipeline: `src/pipeline.py` (shared)
 
@@ -94,8 +93,8 @@ metrics = evaluate(pipeline, X, y, groups, protocol="lodo")   # or "stratified"
 | `lodo` | leave-one-group-out: train on all groups but one, test on the held-out one | **headline robustness number** |
 | `stratified` | `StratifiedKFold(5, shuffle, seed)` on pooled data | hyperparameter tuning |
 
-With the current archive, LODO = {train Device_B → test Eval, train Eval → test Device_B}
-(Device_A is empty; DECISIONS D4).
+With the current data, LODO = {train Device_A → test Device_B, train Device_B → test Device_A}
+(2 folds).
 
 `evaluate` returns a dict with:
 

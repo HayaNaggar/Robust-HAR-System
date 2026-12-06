@@ -3,7 +3,7 @@ import warnings
 import numpy as np
 import pytest
 
-from src.data import N_FEATURES, load_all, load_device, load_eval_set
+from src.data import N_FEATURES, load_all, load_device
 from src.sample_io import numeric_csv_files, read_sample_csv
 from tests.conftest import requires_real_data
 
@@ -13,14 +13,9 @@ def test_load_all_contract(synthetic_root):
     assert X.dtype == np.float32 and X.ndim == 2 and X.shape[1] == N_FEATURES
     assert y.dtype == np.int64 and y.shape == (len(X),)
     assert groups.shape == (len(X),) and groups.dtype.kind == "U"
-    assert set(groups) == {"Device_A", "Device_B", "Eval"}
+    assert set(groups) == {"Device_A", "Device_B"}
     assert set(np.unique(y)) <= set(range(6))
     assert names == [str(i) for i in range(N_FEATURES)]
-
-
-def test_load_all_without_eval(synthetic_root):
-    _, _, groups, _ = load_all(synthetic_root, include_eval=False)
-    assert set(groups) == {"Device_A", "Device_B"}
 
 
 def test_load_device(synthetic_root):
@@ -28,18 +23,10 @@ def test_load_device(synthetic_root):
     assert X.shape == (90, N_FEATURES) and len(y) == 90 and "target" not in names
 
 
-def test_eval_set_numeric_order_matches_ground_truth(synthetic_root):
-    X, y, _ = load_eval_set(synthetic_root)
-    assert len(X) == len(y) == 24
-    # row i must be file (i+1).csv: re-read 10.csv directly and compare
-    direct = read_sample_csv(synthetic_root / "eval_data" / "data" / "10.csv")
-    np.testing.assert_allclose(X[9], direct[0])
-
-
 def test_missing_device_is_skipped_with_warning(synthetic_root):
     with warnings.catch_warnings(record=True) as w:
         warnings.simplefilter("always")
-        _, _, groups, _ = load_all(synthetic_root, devices=["Device_A", "Device_Z"], include_eval=False)
+        _, _, groups, _ = load_all(synthetic_root, devices=["Device_A", "Device_Z"])
     assert set(groups) == {"Device_A"}
     assert any("Device_Z" in str(x.message) for x in w)
 

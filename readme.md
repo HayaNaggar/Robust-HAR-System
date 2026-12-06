@@ -12,9 +12,10 @@ devices (calibration offsets, sensitivity differences, drift).
 ```bash
 python -m venv .venv && source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt                         # runtime + pytest/pre-commit
-tar -xf radar_project_data.7z -C data/raw                   # see data/README.md
+# copy Device_A/ and Device_B/ into data/raw/               # see data/README.md
 python train.py                                             # -> models/final_model.pkl
-python infer.py data/raw/radar_project_data/eval_data/data  # -> ./results.txt, ./time.txt
+python scripts/make_fake_test_dir.py --k 200                # test-format rows -> out/fake_test
+python infer.py out/fake_test/data                          # -> ./results.txt, ./time.txt
 ```
 
 ---
@@ -37,8 +38,8 @@ pytest                                   # runs on synthetic data; no real data 
 
 ## Data
 
-Never committed. Extract `radar_project_data.7z` into `data/raw/` (instructions in
-[data/README.md](data/README.md)). Format, class balance, the observed device shift and open
+Never committed. Copy the provided `Device_A/` and `Device_B/` folders into `data/raw/`
+(instructions in [data/README.md](data/README.md)). Format, class balance, the observed device shift and open
 questions: [docs/DATA.md](docs/DATA.md). Use `HAR_DATA_ROOT=/path` if the data lives elsewhere.
 
 ## Training

@@ -11,8 +11,8 @@ noise are scaled by each feature's training std.
 
 TODO (Asmahan, member 1). Workload: "Augmentation simulating unseen devices (random gain,
 offset, noise on features) -> src/augment.py + ablation" (5 h):
-- set gain/offset ranges from the shift actually observed between Device_B and Eval
-  (Haya's EDA, docs/DATA.md); try restricting them to columns 0-100
+- set gain/offset ranges from the shift actually observed between Device_A and Device_B
+  (EDA to be redone on the current data, docs/DATA.md); try restricting them to columns 0-100
 - ablation: n_copies x gain/offset/noise strength under LODO, logged to
   results/experiments.csv
 """

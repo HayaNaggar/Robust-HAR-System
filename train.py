@@ -58,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
 
     cfg = load_yaml(resolve_path(args.config))
     train_groups = list(cfg.get("train_groups") or [])
-    X, y, groups, _ = load_all(args.data_root, include_eval=("Eval" in train_groups))
+    X, y, groups, _ = load_all(args.data_root)
     mask = np.isin(groups, train_groups) if train_groups else np.ones(len(y), bool)
     used = sorted(set(groups[mask].tolist()))
     missing = sorted(set(train_groups) - set(used))

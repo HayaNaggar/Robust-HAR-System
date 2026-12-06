@@ -1,16 +1,17 @@
 #!/usr/bin/env python
-"""Write K single-row CSVs (1.csv ... K.csv) from held-out data to exercise infer.py (owner: Ruaa).
+"""Write K single-row CSVs (1.csv ... K.csv) from the training data to exercise infer.py (owner: Ruaa).
 
-    python scripts/make_fake_test_dir.py --k 50                 # held-out group, default out/fake_test
+    python scripts/make_fake_test_dir.py --k 50                 # K rows from all devices -> out/fake_test
     python scripts/make_fake_test_dir.py --k 50 --group Device_B
     python scripts/make_fake_test_dir.py --k 30 --synthetic     # no real data needed (CI)
 
-Output layout mirrors the shipped eval set:
+Output layout mirrors the hidden test format (spec section 9.1):
     <out>/data/1.csv ... K.csv      (header 0..560, one row, no label)
     <out>/ground_truth.txt          (line i = label of i.csv)
 
-``--group auto`` picks a group NOT in configs/final.yaml train_groups (normally "Eval"), so
-the rows are genuinely held out from the shipped model.
+``--group`` is a device name (e.g. Device_B) or ``all`` (default). Note: both devices are in
+the shipped model's training data, so accuracy on these files is NOT a generalisation estimate;
+the files only check format, ordering and timing.
 """
 from __future__ import annotations
 
@@ -25,7 +26,7 @@ sys.path.insert(0, str(REPO))
 
 import numpy as np  # noqa: E402
 
-from src.config import get_seed, load_yaml, resolve_path  # noqa: E402
+from src.config import get_seed, resolve_path  # noqa: E402
 from src.data import load_all  # noqa: E402
 
 
@@ -49,7 +50,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--k", type=int, default=50)
     ap.add_argument("--out", default="out/fake_test")
-    ap.add_argument("--group", default="auto", help="group to sample from, or 'auto'")
+    ap.add_argument("--group", default="all", help="device to sample from, or 'all'")
     ap.add_argument("--data-root", default=None)
     ap.add_argument("--synthetic", action="store_true", help="generate synthetic data instead")
     ap.add_argument("--seed", type=int, default=None)
@@ -61,23 +62,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.synthetic:
         from src.synthetic import make_synthetic_dataset
         tmp = tempfile.mkdtemp(prefix="har_synth_")
-        root = make_synthetic_dataset(tmp, n_eval_per_class=max(2, -(-args.k // 6)), seed=seed)
+        root = make_synthetic_dataset(tmp, seed=seed)
     try:
-        X, y, groups, fnames = load_all(root, include_eval=True)
+        X, y, groups, fnames = load_all(root)
     finally:
         if tmp:
             shutil.rmtree(tmp, ignore_errors=True)
 
-    group = args.group
-    if group == "auto":
-        train_groups = set(load_yaml(resolve_path("configs/final.yaml")).get("train_groups") or [])
-        held_out = [g for g in np.unique(groups) if g not in train_groups]
-        if held_out:
-            group = "Eval" if "Eval" in held_out else held_out[0]
-        else:
-            group = None
-            print("[fake_test] WARNING: every group is in train_groups; rows are NOT held out",
-                  file=sys.stderr)
+    group = None if args.group == "all" else args.group
     idx = np.arange(len(y)) if group is None else np.flatnonzero(groups == group)
     if len(idx) == 0:
         raise SystemExit(f"group {group!r} not found; available: {sorted(set(groups))}")

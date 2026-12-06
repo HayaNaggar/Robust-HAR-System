@@ -1,4 +1,5 @@
-"""Synthetic stand-in dataset with the SAME on-disk layout as radar_project_data.
+"""Synthetic stand-in dataset with the SAME on-disk layout as the real data
+(``<root>/Device_A/train_data.csv``, ``<root>/Device_B/train_data.csv``).
 
 Used by tests and CI (the real data is never committed). Each "device" applies its own
 offset + gain to the first ``offset_cols`` columns, roughly like the real shift (docs/DATA.md).
@@ -31,9 +32,8 @@ def _fmt_row(row) -> str:
 
 def make_synthetic_dataset(root: str | Path, n_per_class: int = 15, n_features: int = 561,
                            devices: tuple[str, ...] = ("Device_A", "Device_B"),
-                           n_eval_per_class: int = 4, seed: int = 0,
-                           train_subdir: str = "student_realease") -> Path:
-    """Write a synthetic dataset to ``root`` in the real archive's layout. Returns ``root``."""
+                           seed: int = 0, train_subdir: str = "") -> Path:
+    """Write a synthetic dataset to ``root`` in the real data's layout. Returns ``root``."""
     root = Path(root)
     header = ",".join(str(i) for i in range(n_features))
     shifts = [(10.0, 1.0), (9.0, 1.3), (11.0, 0.8)]
@@ -47,14 +47,4 @@ def make_synthetic_dataset(root: str | Path, n_per_class: int = 15, n_features: 
             f.write(header + ",target\n")
             for row, label in zip(X, y):
                 f.write(f"{_fmt_row(row)},{int(label)}\n")
-    # Eval set: one file per sample, header without label, ground truth alongside.
-    X, y, _ = make_synthetic_arrays(n_eval_per_class, n_features, offset=5.0, gain=1.5,
-                                    group="Eval", seed=seed + 99)
-    edir = root / "eval_data" / "data"
-    edir.mkdir(parents=True, exist_ok=True)
-    for i, row in enumerate(X, start=1):
-        with open(edir / f"{i}.csv", "w", encoding="utf-8", newline="\n") as f:
-            f.write(header + "\n" + _fmt_row(row) + "\n")
-    with open(root / "eval_data" / "ground_truth.txt", "w", encoding="utf-8", newline="\n") as f:
-        f.write("\n".join(str(int(v)) for v in y) + "\n")
     return root

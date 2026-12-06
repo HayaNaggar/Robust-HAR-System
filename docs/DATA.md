@@ -1,5 +1,11 @@
 # Dataset notes
 
+> **OUTDATED (data superseded).** Everything below describes the earlier archive (only
+> Device_B, plus the `eval_data/` set). The course replaced it with a train-only dataset:
+> `Device_A/train_data.csv` and `Device_B/train_data.csv`, now in `data/raw/`
+> (see data/README.md). There is no `eval_data/` any more. The class table, the device-shift
+> findings, the layout and the TO VERIFY list must be redone on the current data.
+
  Inspected on **Wed 2 Dec 2026** from `radar_project_data.7z` (18,693,745 bytes,
 course Drive link). Every number below was measured. Items we could not confirm are listed
 under **TO VERIFY**.

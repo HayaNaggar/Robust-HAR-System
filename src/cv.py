@@ -31,8 +31,8 @@ def get_splits(protocol: str, X, y, groups, n_splits: int | None = None,
         uniq = np.unique(groups)
         if len(uniq) < 2:
             raise ValueError(
-                f"LODO needs >= 2 groups, got {uniq.tolist()}. With the current archive Device_A "
-                "is empty; keep data.include_eval_as_group: true in configs/cv.yaml.")
+                f"LODO needs >= 2 groups, got {uniq.tolist()}. Both Device_A and Device_B must "
+                "be present (see data/README.md).")
         return [(f"test={groups[te][0]}", tr, te)
                 for tr, te in LeaveOneGroupOut().split(X, y, groups)]
     if protocol == "stratified":

@@ -12,7 +12,7 @@ from src.results_log import COLUMNS, append_result, load_results
 def test_lodo_holds_out_each_group_once(synthetic_root):
     X, y, groups, _ = load_all(synthetic_root)
     splits = get_splits("lodo", X, y, groups)
-    assert len(splits) == 3
+    assert len(splits) == 2
     held = []
     for name, tr, te in splits:
         assert len(set(groups[te])) == 1, "test fold must be exactly one group"
