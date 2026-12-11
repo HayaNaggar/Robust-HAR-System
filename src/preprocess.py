@@ -8,22 +8,10 @@ statistics computed within one row (per-sample normalisation) are fine.
 Each registry entry is ``name -> factory(**params)``; the name is what goes into
 configs/final.yaml and into the ``preprocess`` column of results/experiments.csv.
 
-TODO. Workload items in this file:
-- Calibration-offset handling (7 h): per-sample / per-device standardisation, mean removal
-  -> transformer + comparison.
-  * current data: columns 15-135 carry a +12.5 offset on Device_A; columns 65-265 carry noise
-    on BOTH devices whose level follows the class label (a shortcut that LODO cannot expose).
-    ``BlockCenterDrop`` (registry names ``block_fix*``) handles both. It only knows these
-    blocks, so pair it with block augmentation (src/augment.py) for unseen devices
-  * per-device standardisation is allowed as a TRAINING-ONLY step; the test-time path must
-    stay single-row (docs/CONTRACTS.md section 2)
-- Robust scaling + outliers (5 h): RobustScaler, QuantileTransformer, outlier
-  detection/clipping -> transformer + comparison (watch per-row latency)
-- Package preprocessing as one Pipeline step used by everyone and by infer.py (3 h): every
-  final option registered in PREPROCESSORS and passing tests/test_pipeline_contract.py
-- comparison/ablation: experiments/ablation_scaling.py (none / standard / robust /
-  clip+robust / per-sample) under LODO, logged to results/experiments.csv; this becomes
-  the robustness ablation table in the report
+Current data: columns 15-135 carry a +12.5 offset on Device_A; columns 65-265 carry noise on
+both devices whose level follows the class label. ``BlockCenterDrop`` (registry names
+``block_fix*``) handles both; it is paired with block augmentation (src/augment.py) for
+unseen devices.
 """
 from __future__ import annotations
 
@@ -54,6 +42,24 @@ class PerSampleStandardizer(TransformerMixin, BaseEstimator):
         mu = block.mean(axis=1, keepdims=True)
         sd = block.std(axis=1, keepdims=True)
         X[:, cols] = (block - mu) / (sd + self.eps)
+        return X
+
+
+class FiniteGuard(TransformerMixin, BaseEstimator):
+    """Replace NaN / +-inf with the training median of that column, so one broken value in a
+    test file still gets a real prediction. A no-op on clean data."""
+
+    def fit(self, X, y=None):
+        X = validate_data(self, X, reset=True, dtype=np.float64, ensure_all_finite=False)
+        self.median_ = np.nan_to_num(np.nanmedian(np.where(np.isfinite(X), X, np.nan), axis=0))
+        return self
+
+    def transform(self, X):
+        check_is_fitted(self, "median_")
+        X = validate_data(self, X, reset=False, dtype=np.float64, ensure_all_finite=False, copy=True)
+        bad = ~np.isfinite(X)
+        if bad.any():
+            X[bad] = np.broadcast_to(self.median_, X.shape)[bad]
         return X
 
 
@@ -138,20 +144,20 @@ def make_per_sample(columns=None):
 
 
 def make_block_fix():
-    return BlockCenterDrop()
+    return Pipeline([("finite", FiniteGuard()), ("fix", BlockCenterDrop())])
 
 
 def make_block_fix_standard():
-    return Pipeline([("fix", BlockCenterDrop()), ("scale", StandardScaler())])
+    return Pipeline([("finite", FiniteGuard()), ("fix", BlockCenterDrop()), ("scale", StandardScaler())])
 
 
 def make_block_fix_robust():
-    return Pipeline([("fix", BlockCenterDrop()), ("scale", RobustScaler())])
+    return Pipeline([("finite", FiniteGuard()), ("fix", BlockCenterDrop()), ("scale", RobustScaler())])
 
 
 def make_block_fix_clip_robust(lower_q: float = 0.005, upper_q: float = 0.995):
-    return Pipeline([("fix", BlockCenterDrop()), ("clip", QuantileClipper(lower_q, upper_q)),
-                     ("scale", RobustScaler())])
+    return Pipeline([("finite", FiniteGuard()), ("fix", BlockCenterDrop()),
+                     ("clip", QuantileClipper(lower_q, upper_q)), ("scale", RobustScaler())])
 
 
 PREPROCESSORS = {

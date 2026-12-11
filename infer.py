@@ -60,6 +60,12 @@ def main(argv: list[str] | None = None) -> int:
             predictions.append(str(fallback))
             times.append("0.000")
             continue
+        # wrong width: pad with NaN (filled from training medians by the model) or cut, never skip
+        if n_features is not None and x.shape[1] != n_features:
+            print(f"[infer] WARNING {path.name}: {x.shape[1]} values, expected {n_features}; "
+                  "padding/truncating", file=sys.stderr)
+            x = np.pad(x[:, :n_features], ((0, 0), (0, max(0, n_features - x.shape[1]))),
+                       constant_values=np.nan)
         # ---- timed: preprocessing + prediction ----
         t0 = time.perf_counter()
         try:

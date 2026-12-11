@@ -8,11 +8,6 @@ Layout (see docs/DATA.md):
 
 ``<root>`` defaults to ``configs/cv.yaml: data.root`` (``data/raw``); override with env var
 ``HAR_DATA_ROOT`` or the ``root=`` argument (tests use a synthetic root).
-
-TODO. Workload items besides this loader (done, 4 h):
-- EDA (6 h): notebooks/01_eda.ipynb covering class balance, per-device feature
-  distributions, offset/drift between devices; 4-5 figures in results/figures/ for the report
-- Docker (5 h): test `docker build` + run on a clean machine (docs/TIMELINE.md, Wed 9 Dec)
 """
 from __future__ import annotations
 

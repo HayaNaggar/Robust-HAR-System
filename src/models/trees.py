@@ -2,18 +2,6 @@
 
 xgboost / lightgbm are optional imports: if one is missing its models are simply not
 registered (a warning is printed) so the rest of the repo keeps working.
-
-TODO. Workload: "Tree family: Random Forest, XGBoost / LightGBM tuning ->
-Tuned models + results table" (10 h). Tune with stratified, report under LODO, log to
-results/experiments.csv:
-- RF: n_estimators x max_depth vs per-row latency. Baseline RF is the WORST under LODO
-  (0.62) although it is the best stratified (0.97); find out why (axis-aligned splits on
-  the offset block 0-100?)
-- XGBoost / LightGBM: learning_rate x n_estimators x max_depth/num_leaves with early stopping
-  on a stratified validation split
-- feature importances -> model-importance selection in src/features.py
-- single-row latency: n_jobs is forced to 1 at inference (src.pipeline.optimise_for_single_row);
-  for LightGBM/XGBoost also compare predict on numpy vs the native booster
 """
 from __future__ import annotations
 

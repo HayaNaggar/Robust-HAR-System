@@ -1,13 +1,4 @@
 """SVM family: linear SVM and RBF SVM.
-
-TODO. Workload: "SVM family: linear & RBF, grid/random search on C, gamma ->
-Tuned SVM + results table" (8 h):
-- grid/random search on C (linear) and C x gamma (RBF) with the stratified protocol
-  (experiments/run_svm.py), then report the best settings under LODO
-- results table: log every run quoted in the report to results/experiments.csv
-- record infer_ms_per_sample for both (RBF predict cost grows with the number of support
-  vectors), as input to the accuracy-vs-runtime study
-- only if the final ensemble needs predict_proba: probability=True (slows fit)
 """
 from __future__ import annotations
 

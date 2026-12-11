@@ -4,7 +4,7 @@
 # timestamp in `evidence` at freeze time).
 name: lgbm_blockfix_wideaug
 # Timestamp of the results/experiments.csv row from experiments/run_final_candidate.py.
-evidence: "2026-12-11T11:52:17"   # LODO 0.982, macro-F1 0.983
+evidence: "2026-12-11T13:27:11"   # LODO 0.982 (nested tuning: 0.9817, experiments/tune_lgbm.py)
 # Why this model: notebooks/04_ensemble.ipynb and the robustness study (Dec 2026).
 # Block fix (centre 15-64, drop the noisy 65-265) -> clip + robust scale -> LightGBM,
 # trained on 10 augmented copies per row (augment mode "wide").
@@ -20,6 +20,7 @@ select:
   params: {}
 model:
   name: lgbm            # key in src.models.REGISTRY
-  params: {}
+  # Chosen by experiments/tune_lgbm.py (nested, inner score on the training device only).
+  params: {learning_rate: 0.05, num_leaves: 63, colsample_bytree: 0.5, n_estimators: 800}
 # Device-simulation augmentation (src.augment.AugmentWrapper), training only.
 augment: {n_copies: 10, mode: wide}

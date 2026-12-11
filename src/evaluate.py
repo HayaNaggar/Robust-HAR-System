@@ -1,12 +1,4 @@
 """Metrics, confusion matrices and per-device / per-class reports.
-
-TODO. Workload: "Evaluation module (accuracy, macro-F1, confusion matrix,
-per-device/per-class reports) + cross-device experiment: train on Device_A -> test on
-Device_B and the reverse; analyse which classes break" (6 h). Metrics, per-class /
-per-group reports and the confusion-matrix plot are done. Remaining:
-- cross-device experiment (experiments/cross_device_errors.py): Device_A <-> Device_B
-- which classes break: per-device confusion matrices side by side + most-confused class
-  pairs (Sitting <-> Standing is the classic one) for the error-analysis section
 """
 from __future__ import annotations
 

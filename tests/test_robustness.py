@@ -75,3 +75,13 @@ def test_wide_augment_alternates_and_is_seeded(X561):
     assert Xa.shape == (60, 561) and np.isfinite(Xa).all()
     np.testing.assert_allclose(Xa[:12], X561, rtol=1e-5)
     assert all(not np.allclose(Xa[12 * k:12 * (k + 1)], X561) for k in range(1, 5))
+
+
+def test_final_preprocessor_survives_broken_values(X561):
+    from src.preprocess import PREPROCESSORS
+    step = PREPROCESSORS["block_fix_clip_robust"]().fit(X561)
+    broken = X561[:3].copy()
+    broken[0, 5], broken[1, 300], broken[2, 400] = np.nan, np.inf, -np.inf
+    out = step.transform(broken)
+    assert np.isfinite(out).all()
+    np.testing.assert_allclose(step.transform(X561[3:6]), step.transform(X561)[3:6])

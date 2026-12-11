@@ -9,15 +9,10 @@ Simulated device = per-feature gain (shared by all rows of one copy, like one ph
 sensitivity) + per-feature offset (calibration) + per-sample Gaussian noise. Offsets and
 noise are scaled by each feature's training std.
 
-TODO. Workload: "Augmentation simulating unseen devices (random gain,
-offset, noise on features) -> src/augment.py + ablation" (5 h):
-- ``mode="wide"`` (recommended) alternates block copies with copies that also get scattered
-  offsets, a dead block, spikes or a block gain. It generalised best to damage types left out
-  of training (LightGBM, Dec 2026)
-- ``mode="block"`` simulates what the current data shows: one offset shared by a contiguous
-  block, plus block noise, gain and drift, at RANDOM positions and independent of the class
-- ablation: n_copies x gain/offset/noise strength under LODO, logged to
-  results/experiments.csv
+Modes: ``mode="block"`` simulates what the current data shows (one offset shared by a
+contiguous block, plus block noise, gain and drift, at random positions and independent of the
+class). ``mode="wide"`` (used in the final model) alternates block copies with copies that also
+get scattered offsets, a dead block, spikes or a block gain.
 """
 from __future__ import annotations
 
