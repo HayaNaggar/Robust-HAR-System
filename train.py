@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Fit the final pipeline and save it (owner: Ruaa). CONTRACT, docs/CONTRACTS.md section 6.
+"""Fit the final pipeline and save it. CONTRACT, docs/CONTRACTS.md section 6.
 
     python train.py                                   # configs/final.yaml -> models/final_model.pkl
     python train.py --config configs/final.yaml --out models/final_model.pkl --data-root <dir>
@@ -8,7 +8,7 @@ Reads configs/final.yaml, fits on the groups listed in ``train_groups``, and sav
 fitted sklearn Pipeline with joblib. A metadata sidecar (models/final_model.json) records
 the config, library versions and git commit for traceability.
 
-TODO (Ruaa, member 4):
+TODO:
 - Final model selection & ensembling across all 4 families (5 h): lead the model-freeze
   meeting (Wed 9 Dec) and fill configs/final.yaml. For an ensemble, register a
   VotingClassifier/StackingClassifier factory in src/models/ so it still goes through

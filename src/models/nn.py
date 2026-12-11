@@ -1,9 +1,9 @@
-"""Neural models (owner: Ruaa): PyTorch MLP (working baseline), 1D-CNN (TODO).
+"""Neural models: PyTorch MLP (working baseline), 1D-CNN (TODO).
 
 Models are wrapped as sklearn-compatible classifiers so they drop into build_pipeline,
 cv.evaluate and joblib exactly like every other model. CPU only.
 
-TODO (Ruaa, member 4). Workload: "Neural family: MLP and 1D-CNN in PyTorch (keep small for
+TODO. Workload: "Neural family: MLP and 1D-CNN in PyTorch (keep small for
 runtime) -> Tuned models + results table" (9 h). Log results to results/experiments.csv:
 - 1D-CNN over the 561-feature vector (treat features as a 1-D sequence, or reshape the
   per-axis blocks into channels); same wrapper interface as TorchMLPClassifier

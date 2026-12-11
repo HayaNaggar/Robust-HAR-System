@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Leaderboard inference script (owner: Ruaa). Spec: project document section 9.
+"""Leaderboard inference script. Spec: project document section 9.
 
 Usage:
     python infer.py <path_to_data_dir>

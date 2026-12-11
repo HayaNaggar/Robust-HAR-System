@@ -1,22 +1,25 @@
 # The ONE pipeline that train.py fits and ships as models/final_model.pkl.
-# Owner: Ruaa. Placeholder baseline until the model-freeze meeting (Wed 9 Dec).
+# Candidate chosen Dec 2026; confirm at the model-freeze meeting.
 # Every value here must point to a row in results/experiments.csv (put the row's
 # timestamp in `evidence` at freeze time).
-name: baseline_standard_logreg
-evidence: null
+name: lgbm_blockfix_wideaug
+# Timestamp of the results/experiments.csv row from experiments/run_final_candidate.py.
+evidence: "2026-12-11T11:52:17"   # LODO 0.982, macro-F1 0.983
+# Why this model: notebooks/04_ensemble.ipynb and the robustness study (Dec 2026).
+# Block fix (centre 15-64, drop the noisy 65-265) -> clip + robust scale -> LightGBM,
+# trained on 10 augmented copies per row (augment mode "wide").
 
 # Devices (groups from src.data.load_all) to fit on.
 train_groups: [Device_A, Device_B]
 
 preprocess:
-  name: standard        # key in src.preprocess.PREPROCESSORS
+  name: block_fix_clip_robust   # key in src.preprocess.PREPROCESSORS
   params: {}
 select:
   name: none            # key in src.features.SELECTORS
   params: {}
 model:
-  name: logreg          # key in src.models.REGISTRY
+  name: lgbm            # key in src.models.REGISTRY
   params: {}
-# Optional device-simulation augmentation (src.augment.AugmentWrapper), e.g.
-# augment: {n_copies: 2, gain_std: 0.1, offset_std: 0.2, noise_std: 0.01}
-augment: null
+# Device-simulation augmentation (src.augment.AugmentWrapper), training only.
+augment: {n_copies: 10, mode: wide}

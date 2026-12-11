@@ -1,4 +1,4 @@
-"""Shared cross-validation protocol (owner: Haya). Same for everyone, see docs/CONTRACTS.md section 4.
+"""Shared cross-validation protocol. Same for everyone, see docs/CONTRACTS.md section 4.
 
 Protocols
 ---------

@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Validate results.txt / time.txt against the spec (owner: Ruaa).
+"""Validate results.txt / time.txt against the spec.
 
     python scripts/check_output_format.py --data-dir <dir with 1..N.csv> [--ground-truth gt.txt]
 

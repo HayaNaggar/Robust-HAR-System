@@ -1,9 +1,9 @@
-"""Tree ensembles (owner: Farah): RandomForest, XGBoost, LightGBM.
+"""Tree ensembles: RandomForest, XGBoost, LightGBM.
 
 xgboost / lightgbm are optional imports: if one is missing its models are simply not
 registered (a warning is printed) so the rest of the repo keeps working.
 
-TODO (Farah, member 3). Workload: "Tree family: Random Forest, XGBoost / LightGBM tuning ->
+TODO. Workload: "Tree family: Random Forest, XGBoost / LightGBM tuning ->
 Tuned models + results table" (10 h). Tune with stratified, report under LODO, log to
 results/experiments.csv:
 - RF: n_estimators x max_depth vs per-row latency. Baseline RF is the WORST under LODO

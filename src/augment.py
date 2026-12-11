@@ -1,4 +1,4 @@
-"""Device-simulation augmentation (owner: Asmahan).
+"""Device-simulation augmentation.
 
 A sklearn transformer cannot add rows, so augmentation is a meta-estimator:
 ``AugmentWrapper(pipeline)`` augments X in RAW feature space during ``fit`` and then fits the
@@ -9,8 +9,11 @@ Simulated device = per-feature gain (shared by all rows of one copy, like one ph
 sensitivity) + per-feature offset (calibration) + per-sample Gaussian noise. Offsets and
 noise are scaled by each feature's training std.
 
-TODO (Asmahan, member 1). Workload: "Augmentation simulating unseen devices (random gain,
+TODO. Workload: "Augmentation simulating unseen devices (random gain,
 offset, noise on features) -> src/augment.py + ablation" (5 h):
+- ``mode="wide"`` (recommended) alternates block copies with copies that also get scattered
+  offsets, a dead block, spikes or a block gain. It generalised best to damage types left out
+  of training (LightGBM, Dec 2026)
 - ``mode="block"`` simulates what the current data shows: one offset shared by a contiguous
   block, plus block noise, gain and drift, at RANDOM positions and independent of the class
 - ablation: n_copies x gain/offset/noise strength under LODO, logged to
@@ -73,6 +76,39 @@ def simulate_block_damage(X: np.ndarray, rng: np.random.Generator, offset_max: f
     return X
 
 
+def _scattered_offsets(row, rng):
+    hit = rng.random(row.size) < rng.uniform(0.05, 0.4)
+    row[hit] += rng.uniform(-10.0, 10.0, hit.sum())
+
+
+def _dead_block(row, rng):
+    w = int(rng.integers(min(40, row.size), min(200, row.size) + 1))
+    start = int(rng.integers(0, row.size - w + 1))
+    row[start:start + w] = rng.choice([0.0, rng.uniform(-1.0, 1.0)])
+
+
+def _spikes(row, rng):
+    hit = rng.random(row.size) < rng.uniform(0.01, 0.1)
+    row[hit] += rng.choice([-1.0, 1.0], hit.sum()) * rng.uniform(3.0, 30.0, hit.sum())
+
+
+def _block_gain(row, rng):
+    w = int(rng.integers(min(40, row.size), min(200, row.size) + 1))
+    start = int(rng.integers(0, row.size - w + 1))
+    row[start:start + w] *= np.exp(rng.uniform(-1.1, 1.1))   # x0.33 .. x3
+
+
+EXTRA_DAMAGE = (_scattered_offsets, _dead_block, _spikes, _block_gain)
+
+
+def simulate_wide_damage(X: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """Lighter block damage (p=0.35) plus ONE extra damage type per row, chosen at random."""
+    X = simulate_block_damage(X, rng, p=0.35)
+    for row in X:
+        EXTRA_DAMAGE[rng.integers(len(EXTRA_DAMAGE))](row, rng)
+    return X
+
+
 def augment_dataset(X, y, n_copies: int = 1, gain_std: float = 0.1, offset_std: float = 0.1,
                     noise_std: float = 0.01, columns=None, random_state: int | None = None,
                     include_original: bool = True, mode: str = "feature",
@@ -81,17 +117,20 @@ def augment_dataset(X, y, n_copies: int = 1, gain_std: float = 0.1, offset_std: 
 
     ``mode="feature"``: simulate_device (gain_std, offset_std, noise_std, columns).
     ``mode="block"``: simulate_block_damage (``block_params``); the other strengths are unused.
+    ``mode="wide"``: even copies as ``block``, odd copies simulate_wide_damage.
     """
-    if mode not in ("feature", "block"):
-        raise ValueError(f"Unknown augmentation mode {mode!r}; choose 'feature' or 'block'")
+    if mode not in ("feature", "block", "wide"):
+        raise ValueError(f"Unknown augmentation mode {mode!r}; choose 'feature', 'block' or 'wide'")
     rng = np.random.default_rng(get_seed() if random_state is None else random_state)
     X = np.asarray(X, dtype=np.float64)
     y = np.asarray(y)
     feat_sd = X.std(axis=0)
     Xs = [X] if include_original else []
     ys = [y] if include_original else []
-    for _ in range(n_copies):
-        if mode == "block":
+    for i in range(n_copies):
+        if mode == "wide" and i % 2 == 1:
+            Xs.append(simulate_wide_damage(X, rng))
+        elif mode in ("block", "wide"):
             Xs.append(simulate_block_damage(X, rng, **(block_params or {})))
         else:
             Xs.append(simulate_device(X, rng, gain_std, offset_std, noise_std, columns, feat_sd))

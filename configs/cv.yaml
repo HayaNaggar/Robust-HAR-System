@@ -1,4 +1,4 @@
-# Shared data + CV settings. Owner: Haya. Change via PR only: everyone's numbers depend on it.
+# Shared data + CV settings. Change via PR only: everyone's numbers depend on it.
 seed: 42
 
 data:

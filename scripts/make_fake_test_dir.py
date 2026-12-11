@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Write K single-row CSVs (1.csv ... K.csv) from the training data to exercise infer.py (owner: Ruaa).
+"""Write K single-row CSVs (1.csv ... K.csv) from the training data to exercise infer.py.
 
     python scripts/make_fake_test_dir.py --k 50                 # K rows from all devices -> out/fake_test
     python scripts/make_fake_test_dir.py --k 50 --group Device_B

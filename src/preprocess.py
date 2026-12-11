@@ -1,4 +1,4 @@
-"""Preprocessing transformers (owner: Asmahan). Used as the "preprocess" pipeline step.
+"""Preprocessing transformers. Used as the "preprocess" pipeline step.
 
 **CONSTRAINT (docs/CONTRACTS.md): everything here must be a fitted transformer that works on a
 SINGLE ROW at inference time. The test devices are unseen, so no per-device statistics may be
@@ -8,7 +8,7 @@ statistics computed within one row (per-sample normalisation) are fine.
 Each registry entry is ``name -> factory(**params)``; the name is what goes into
 configs/final.yaml and into the ``preprocess`` column of results/experiments.csv.
 
-TODO (Asmahan, member 1). Workload items in this file:
+TODO. Workload items in this file:
 - Calibration-offset handling (7 h): per-sample / per-device standardisation, mean removal
   -> transformer + comparison.
   * current data: columns 15-135 carry a +12.5 offset on Device_A; columns 65-265 carry noise

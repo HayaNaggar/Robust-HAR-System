@@ -1,4 +1,4 @@
-"""Feature selection / dimensionality reduction (owner: Farah). Used as the "select" step.
+"""Feature selection / dimensionality reduction. Used as the "select" step.
 
 Same single-row constraint as preprocessing: everything is fitted on training data and
 applied row-by-row at inference.
@@ -6,7 +6,7 @@ applied row-by-row at inference.
 Registry ``SELECTORS``: name -> factory(**params). The name goes into configs/final.yaml and
 into the ``selector`` column of results/experiments.csv.
 
-TODO (Farah, member 3). Workload items in this file:
+TODO. Workload items in this file:
 - Filtering (4 h): near-zero variance + highly correlated features ("variance", "corr")
   -> report the feature count before/after each filter
 - MI / model-importance selection (5 h): MI k sweep (k = 25, 50, 100, 200, 300, all) plus
