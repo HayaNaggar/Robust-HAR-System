@@ -1,4 +1,4 @@
-"""Preprocessing transformers (owner: Asmahan). Used as the "preprocess" pipeline step.
+"""Preprocessing transformers. Used as the "preprocess" pipeline step.
 
 **CONSTRAINT (docs/CONTRACTS.md): everything here must be a fitted transformer that works on a
 SINGLE ROW at inference time. The test devices are unseen, so no per-device statistics may be
@@ -8,23 +8,11 @@ statistics computed within one row (per-sample normalisation) are fine.
 Each registry entry is ``name -> factory(**params)``; the name is what goes into
 configs/final.yaml and into the ``preprocess`` column of results/experiments.csv.
 
-TODO (Asmahan, member 1). Workload items in this file:
-- Calibration-offset handling (7 h): per-sample / per-device standardisation, mean removal
-  -> transformer + comparison.
-  * columns 0-100 carry ONE offset per sample (Eval: half the rows shifted by -10;
-    docs/DATA.md, notebooks/HA_01_eda.ipynb). In Haya's EDA, per-sample CENTRING of that
-    block (subtract the row's block mean, no division) raised LogReg LODO from 0.761 to
-    ~0.917, while z-scoring collapsed to ~0.36. Add a with_std=False option to
-    PerSampleStandardizer, register it (columns=range(101)), and run it in the ablation
-  * per-device standardisation is allowed as a TRAINING-ONLY step; the test-time path must
-    stay single-row (docs/CONTRACTS.md section 2)
-- Robust scaling + outliers (5 h): RobustScaler, QuantileTransformer, outlier
-  detection/clipping -> transformer + comparison (watch per-row latency)
-- Package preprocessing as one Pipeline step used by everyone and by infer.py (3 h): every
-  final option registered in PREPROCESSORS and passing tests/test_pipeline_contract.py
-- comparison/ablation: experiments/ablation_scaling.py (none / standard / robust /
-  clip+robust / per-sample) under LODO, logged to results/experiments.csv; this becomes
-  the robustness ablation table in the report
+Current data: columns 15-135 carry a +12.5 offset on Device_A; columns 65-265 carry noise on
+both devices whose level follows the class label. ``BlockCenterDrop`` (registry names
+``block_fix*``) handles both. ``BlockOffsetCorrector`` (Ruaa) additionally finds and removes
+offset blocks anywhere in a row; the final model uses ``block_fix_corr_clip_robust`` with
+block + wide augmentation (src/augment.py) for unseen devices.
 """
 from __future__ import annotations
 
@@ -37,16 +25,10 @@ from sklearn.utils.validation import check_is_fitted, validate_data
 
 class PerSampleStandardizer(TransformerMixin, BaseEstimator):
     """Z-score each ROW across its features (or across ``columns`` only). Stateless, so it
-    removes per-sample offset/gain without any test-time device statistics.
+    removes per-sample offset/gain without any test-time device statistics."""
 
-    ``with_std=False`` only centres (subtracts the row's mean over ``columns``). That
-    removes a per-sample offset shared by the block but keeps the row's scale, which carries
-    class information (EDA: centring the 0-100 block -> LODO ~0.92, z-scoring -> ~0.36).
-    """
-
-    def __init__(self, columns=None, with_std: bool = True, eps: float = 1e-8):
+    def __init__(self, columns=None, eps: float = 1e-8):
         self.columns = columns
-        self.with_std = with_std
         self.eps = eps
 
     def fit(self, X, y=None):
@@ -59,10 +41,119 @@ class PerSampleStandardizer(TransformerMixin, BaseEstimator):
         cols = slice(None) if self.columns is None else np.asarray(self.columns)
         block = X[:, cols]
         mu = block.mean(axis=1, keepdims=True)
-        if self.with_std:
-            X[:, cols] = (block - mu) / (block.std(axis=1, keepdims=True) + self.eps)
-        else:
-            X[:, cols] = block - mu
+        sd = block.std(axis=1, keepdims=True)
+        X[:, cols] = (block - mu) / (sd + self.eps)
+        return X
+
+
+class FiniteGuard(TransformerMixin, BaseEstimator):
+    """Replace NaN / +-inf with the training median of that column, so one broken value in a
+    test file still gets a real prediction. A no-op on clean data."""
+
+    def fit(self, X, y=None):
+        X = validate_data(self, X, reset=True, dtype=np.float64, ensure_all_finite=False)
+        self.median_ = np.nan_to_num(np.nanmedian(np.where(np.isfinite(X), X, np.nan), axis=0))
+        return self
+
+    def transform(self, X):
+        check_is_fitted(self, "median_")
+        X = validate_data(self, X, reset=False, dtype=np.float64, ensure_all_finite=False, copy=True)
+        bad = ~np.isfinite(X)
+        if bad.any():
+            X[bad] = np.broadcast_to(self.median_, X.shape)[bad]
+        return X
+
+
+# Damaged blocks measured on the current Device_A / Device_B data.
+OFFSET_ONLY_COLUMNS = range(15, 65)   # offset but no noise: repairable by centring
+NOISE_COLUMNS = range(65, 266)        # class-dependent noise (65-135 also have the offset): dropped
+
+
+class BlockCenterDrop(TransformerMixin, BaseEstimator):
+    """Subtract each row's own mean over ``center_columns`` from those columns, then remove
+    ``drop_columns``. Stateless per row, so it cancels an offset of any size shared by
+    ``center_columns``. Must run BEFORE scaling: scaling divides each column by a different
+    number, after which the offset is no longer equal across the row.
+
+    Indices beyond the input width are ignored.
+    """
+
+    def __init__(self, center_columns=OFFSET_ONLY_COLUMNS, drop_columns=NOISE_COLUMNS):
+        self.center_columns = center_columns
+        self.drop_columns = drop_columns
+
+    def fit(self, X, y=None):
+        validate_data(self, X, reset=True)
+        d = self.n_features_in_
+        center = np.asarray(self.center_columns, dtype=int)
+        drop = np.asarray(self.drop_columns, dtype=int)
+        self.center_ = center[center < d]
+        self.keep_ = np.setdiff1d(np.arange(d), drop)
+        if len(self.keep_) == 0:
+            raise ValueError("drop_columns removes every feature")
+        return self
+
+    def transform(self, X):
+        check_is_fitted(self, "keep_")
+        X = validate_data(self, X, reset=False, dtype=np.float64, copy=True)
+        if len(self.center_):
+            X[:, self.center_] -= X[:, self.center_].mean(axis=1, keepdims=True)
+        return X[:, self.keep_]
+
+
+class BlockOffsetCorrector(TransformerMixin, BaseEstimator):
+    """Generic, position-free offset repair for ONE row at a time (does not need to know where
+    a device is damaged). Written by Ruaa (branch ruaa-trial, commit 26d0853).
+
+    fit: learn each column's training median and a "normal range" per column
+    (training [0.5%, 99.5%] quantiles, widened by ``margin`` x their width).
+    transform, per row:
+      1. flag cells outside the normal range, positive and negative excursions separately;
+      2. join flagged cells that are at most ``gap`` columns apart into one run (an offset
+         usually hits a contiguous block, and a few cells of the block may stay in range);
+      3. for every run with at least ``min_len`` flagged cells, estimate the offset as the
+         median of (value - training median) over the whole run and subtract it from the run.
+    Offsets too small to leave the normal range are NOT detected; clipping and augmentation
+    have to cover those.
+    """
+
+    def __init__(self, margin: float = 0.5, gap: int = 8, min_len: int = 5):
+        self.margin = margin
+        self.gap = gap
+        self.min_len = min_len
+
+    def fit(self, X, y=None):
+        X = validate_data(self, X, reset=True, dtype=np.float64)
+        self.median_ = np.median(X, axis=0)
+        lo, hi = np.quantile(X, [0.005, 0.995], axis=0)
+        width = hi - lo
+        self.lower_ = lo - self.margin * width
+        self.upper_ = hi + self.margin * width
+        return self
+
+    def transform(self, X):
+        from scipy import ndimage
+
+        check_is_fitted(self, "median_")
+        X = validate_data(self, X, reset=False, dtype=np.float64, copy=True)
+        resid = X - self.median_
+        outside = (X > self.upper_) | (X < self.lower_)
+        horizontal = np.array([[0, 0, 0], [1, 1, 1], [0, 0, 0]], bool)  # never join two rows
+        for sign in (1.0, -1.0):
+            flagged = outside & (np.sign(resid) == sign)
+            if not flagged.any():
+                continue
+            runs = ndimage.binary_closing(flagged, structure=np.ones((1, self.gap + 1), bool))
+            runs |= flagged
+            labels, n = ndimage.label(runs, structure=horizontal)
+            idx = np.arange(1, n + 1)
+            n_flagged = np.asarray(ndimage.sum(flagged, labels, idx))
+            offset = np.asarray(ndimage.median(resid, labels, idx), dtype=np.float64)
+            per_label = np.zeros(n + 1)
+            ok = n_flagged >= self.min_len
+            per_label[1:][ok] = offset[ok]
+            X -= per_label[labels]
+            resid = X - self.median_
         return X
 
 
@@ -109,14 +200,31 @@ def make_per_sample(columns=None):
     return PerSampleStandardizer(columns=columns)
 
 
-OFFSET_BLOCK = tuple(range(101))  # columns 0-100: per-sample calibration offset (docs/DATA.md)
+def make_block_fix():
+    return Pipeline([("finite", FiniteGuard()), ("fix", BlockCenterDrop())])
 
 
-def make_block_centre(columns=OFFSET_BLOCK):
-    """Centre the offset block per sample, then StandardScaler (single-row compatible).
-    Added by Haya for the SVM study from the EDA result; Asmahan owns the final version."""
-    return Pipeline([("centre", PerSampleStandardizer(columns=list(columns), with_std=False)),
-                     ("scale", StandardScaler())])
+def make_block_fix_standard():
+    return Pipeline([("finite", FiniteGuard()), ("fix", BlockCenterDrop()), ("scale", StandardScaler())])
+
+
+def make_block_fix_robust():
+    return Pipeline([("finite", FiniteGuard()), ("fix", BlockCenterDrop()), ("scale", RobustScaler())])
+
+
+def make_block_fix_clip_robust(lower_q: float = 0.005, upper_q: float = 0.995):
+    return Pipeline([("finite", FiniteGuard()), ("fix", BlockCenterDrop()),
+                     ("clip", QuantileClipper(lower_q, upper_q)), ("scale", RobustScaler())])
+
+
+def make_block_fix_corr_clip_robust(lower_q: float = 0.005, upper_q: float = 0.995,
+                                    margin: float = 0.5, gap: int = 8, min_len: int = 5):
+    """Known damage (block fix) + generic offset repair anywhere else (BlockOffsetCorrector),
+    then clip + robust scale. The final model uses lower_q=0.05, upper_q=0.95 and is fitted on
+    the original rows only (AugmentWrapper(fit_preprocess_on_original=True))."""
+    return Pipeline([("finite", FiniteGuard()), ("fix", BlockCenterDrop()),
+                     ("correct", BlockOffsetCorrector(margin, gap, min_len)),
+                     ("clip", QuantileClipper(lower_q, upper_q)), ("scale", RobustScaler())])
 
 
 PREPROCESSORS = {
@@ -126,5 +234,9 @@ PREPROCESSORS = {
     "clip_standard": make_clip_standard,
     "clip_robust": make_clip_robust,
     "per_sample": make_per_sample,
-    "block_centre": make_block_centre,
+    "block_fix": make_block_fix,
+    "block_fix_standard": make_block_fix_standard,
+    "block_fix_robust": make_block_fix_robust,
+    "block_fix_clip_robust": make_block_fix_clip_robust,
+    "block_fix_corr_clip_robust": make_block_fix_corr_clip_robust,
 }

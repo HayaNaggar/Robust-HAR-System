@@ -1,4 +1,4 @@
-"""Shared configuration helpers (owner: Haya).
+"""Shared configuration helpers.
 
 Everything that needs the repo root, the CV config or the global seed goes through here.
 """

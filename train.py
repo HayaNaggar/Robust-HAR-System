@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Fit the final pipeline and save it (owner: Ruaa). CONTRACT, docs/CONTRACTS.md section 6.
+"""Fit the final pipeline and save it. CONTRACT, docs/CONTRACTS.md section 6.
 
     python train.py                                   # configs/final.yaml -> models/final_model.pkl
     python train.py --config configs/final.yaml --out models/final_model.pkl --data-root <dir>
@@ -7,14 +7,6 @@
 Reads configs/final.yaml, fits on the groups listed in ``train_groups``, and saves the WHOLE
 fitted sklearn Pipeline with joblib. A metadata sidecar (models/final_model.json) records
 the config, library versions and git commit for traceability.
-
-TODO (Ruaa, member 4):
-- Final model selection & ensembling across all 4 families (5 h): lead the model-freeze
-  meeting (Wed 9 Dec) and fill configs/final.yaml. For an ensemble, register a
-  VotingClassifier/StackingClassifier factory in src/models/ so it still goes through
-  build_pipeline and stays one Pipeline in final_model.pkl
-- BONUS: Hugging Face Spaces deployment (2 h): load models/final_model.pkl in a small app;
-  put the live link in readme.md and the report
 """
 from __future__ import annotations
 
@@ -58,7 +50,7 @@ def main(argv: list[str] | None = None) -> int:
 
     cfg = load_yaml(resolve_path(args.config))
     train_groups = list(cfg.get("train_groups") or [])
-    X, y, groups, _ = load_all(args.data_root, include_eval=("Eval" in train_groups))
+    X, y, groups, _ = load_all(args.data_root)
     mask = np.isin(groups, train_groups) if train_groups else np.ones(len(y), bool)
     used = sorted(set(groups[mask].tolist()))
     missing = sorted(set(train_groups) - set(used))

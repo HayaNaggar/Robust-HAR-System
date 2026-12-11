@@ -1,0 +1,30 @@
+{
+  "rows": {
+    "Device_A": 3604,
+    "Device_B": 3605
+  },
+  "class counts": {
+    "Walking": 1195,
+    "Walking Upstairs": 1089,
+    "Walking Downstairs": 1018,
+    "Sitting": 1241,
+    "Standing": 1310,
+    "Laying": 1356
+  },
+  "dup rows A-B": 0,
+  "mean A-B cols 15-135": 12.496813795018197,
+  "mean |A-B| other cols": 0.02164019563461224,
+  "row std 136-265 by class": {
+    "Walking": 0.44,
+    "Walking Upstairs": 1.18,
+    "Walking Downstairs": 2.08,
+    "Sitting": 3.04,
+    "Standing": 3.97,
+    "Laying": 4.91
+  },
+  "clean cols range": [
+    -1.0,
+    1.0
+  ],
+  "shortcut 1-feature LODO acc": 0.9769727656587457
+}

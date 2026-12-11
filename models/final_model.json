@@ -1,0 +1,60 @@
+{
+  "name": "lgbm_c2_corrector_strongaug",
+  "config": {
+    "name": "lgbm_c2_corrector_strongaug",
+    "evidence": null,
+    "train_groups": [
+      "Device_A",
+      "Device_B"
+    ],
+    "preprocess": {
+      "name": "block_fix_corr_clip_robust",
+      "params": {
+        "lower_q": 0.05,
+        "upper_q": 0.95
+      }
+    },
+    "select": {
+      "name": "none",
+      "params": {}
+    },
+    "model": {
+      "name": "lgbm",
+      "params": {
+        "learning_rate": 0.05,
+        "num_leaves": 63,
+        "colsample_bytree": 0.5,
+        "n_estimators": 800
+      }
+    },
+    "augment": {
+      "n_copies": 10,
+      "mode": "wide",
+      "block_params": {
+        "offset_max": 30,
+        "block_noise_max": 8,
+        "gain_range": 0.4,
+        "drift_max": 2
+      },
+      "fit_preprocess_on_original": true
+    }
+  },
+  "trained_on": [
+    "Device_A",
+    "Device_B"
+  ],
+  "n_rows": 7209,
+  "n_features": 561,
+  "fit_time_s": 143.84,
+  "train_accuracy": 1.0,
+  "git_commit": "15d357a-dirty",
+  "created": "2026-12-12T00:41:55",
+  "versions": {
+    "python": "3.13.5",
+    "numpy": "2.2.6",
+    "sklearn": "1.9.1",
+    "xgboost": "3.2.0",
+    "lightgbm": "4.7.0",
+    "torch": "2.14.1+cu130"
+  }
+}

@@ -1,4 +1,4 @@
-# Reproducible inference environment (owner: Haya).
+# Reproducible inference environment.
 #
 # Build:  docker build -t har .
 # Run:    docker run --rm -v /path/to/data:/data -v "$(pwd)/out:/out" -w /out har python /app/infer.py /data

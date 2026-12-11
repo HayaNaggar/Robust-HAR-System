@@ -1,4 +1,4 @@
-"""Shared experiment log (owner: Haya). Every number quoted in the report must trace to a row
+"""Shared experiment log. Every number quoted in the report must trace to a row
 of ``results/experiments.csv``. Column meanings: docs/EXPERIMENTS.md.
 """
 from __future__ import annotations

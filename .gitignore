@@ -2,9 +2,11 @@
 data/*
 !data/README.md
 
-# ---- Model artifacts: final_model.pkl is shipped inside the submission zip, not git ----
+# ---- Model artifacts: only the submitted model (and its metadata) is tracked ----
 models/*
 !models/.gitkeep
+!models/final_model.pkl
+!models/final_model.json
 
 # ---- infer.py outputs / scratch dirs ----
 results.txt

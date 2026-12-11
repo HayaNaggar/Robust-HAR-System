@@ -1,18 +1,14 @@
-# Shared data + CV settings. Owner: Haya. Change via PR only: everyone's numbers depend on it.
+# Shared data + CV settings. Change via PR only: everyone's numbers depend on it.
 seed: 42
 
 data:
-  # Root of the extracted radar_project_data.7z. Override with env var HAR_DATA_ROOT.
-  root: data/raw/radar_project_data
-  # Sub-folder holding Device_A/ and Device_B/. The typo "realease" comes from the archive.
-  train_subdir: student_realease
+  # Folder holding Device_A/ and Device_B/ (each with train_data.csv). Override with env var
+  # HAR_DATA_ROOT.
+  root: data/raw
+  # Optional sub-folder between root and the device folders ("" = devices sit directly in root).
+  train_subdir: ""
   devices: [Device_A, Device_B]
   label_column: target
-  # Labelled single-sample eval set shipped in the archive (eval_data/data/*.csv + ground_truth.txt).
-  # It comes from a device we otherwise never see, so it is our best proxy for the hidden test set.
-  eval_subdir: eval_data
-  include_eval_as_group: true   # adds group "Eval" to load_all() (see docs/DECISIONS.md, D4)
-  eval_group_name: Eval
 
 cv:
   stratified_folds: 5

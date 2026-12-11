@@ -1,23 +1,36 @@
 # The ONE pipeline that train.py fits and ships as models/final_model.pkl.
-# Owner: Ruaa. Placeholder baseline until the model-freeze meeting (Wed 9 Dec).
 # Every value here must point to a row in results/experiments.csv (put the row's
 # timestamp in `evidence` at freeze time).
-name: baseline_standard_logreg
-evidence: null
+name: lgbm_c2_corrector_strongaug
+# Timestamp of the results/experiments.csv row from experiments/run_final_candidate.py.
+evidence: "2026-12-12T00:39:17"   # LODO 0.9827 (nested, 3 seeds: experiments/compare_combined_aug.py)
+# Why this model (Dec 2026): hybrid of Haya's pipeline (block fix, wide augmentation, tuned
+# LightGBM) and Ruaa's (BlockOffsetCorrector, clip 5/95 %, preprocessing fitted on clean rows,
+# stronger block damage). Chosen by experiments/compare_combined_aug.py: nested, 3 seeds, it beat
+# the previous final (lgbm_blockfix_wideaug) by +0.0052 on the training-device score, ahead on
+# every seed in both folds. Held-out device: LODO 0.9825 vs 0.9817; Ruaa's final damage set
+# p10 0.962 vs 0.954. Weak spot: scattered offsets (0.932 vs 0.949).
+# Previous final: preprocess block_fix_clip_robust, augment {n_copies: 10, mode: wide}.
 
-# Groups (from src.data.load_all) to fit on. "Eval" is the labelled eval set. Adding it
-# to training is a team decision (docs/DECISIONS.md, D4); default is NO.
+# Devices (groups from src.data.load_all) to fit on.
 train_groups: [Device_A, Device_B]
 
 preprocess:
-  name: standard        # key in src.preprocess.PREPROCESSORS
-  params: {}
+  name: block_fix_corr_clip_robust   # key in src.preprocess.PREPROCESSORS
+  params: {lower_q: 0.05, upper_q: 0.95}
 select:
   name: none            # key in src.features.SELECTORS
   params: {}
 model:
-  name: logreg          # key in src.models.REGISTRY
-  params: {}
-# Optional device-simulation augmentation (src.augment.AugmentWrapper), e.g.
-# augment: {n_copies: 2, gain_std: 0.1, offset_std: 0.2, noise_std: 0.01}
-augment: null
+  name: lgbm            # key in src.models.REGISTRY
+  # Chosen by experiments/tune_lgbm.py (nested, inner score on the training device only).
+  params: {learning_rate: 0.05, num_leaves: 63, colsample_bytree: 0.5, n_estimators: 800}
+# Device-simulation augmentation (src.augment.AugmentWrapper), training only.
+# 10 copies: even copies get block damage with Ruaa's "stronger" settings, odd copies get lighter
+# block damage + one of scattered offsets / dead block / spikes / block gain ("wide").
+# fit_preprocess_on_original: preprocessing is fitted on the original rows only (Ruaa).
+augment:
+  n_copies: 10
+  mode: wide
+  block_params: {offset_max: 30, block_noise_max: 8, gain_range: 0.4, drift_max: 2}
+  fit_preprocess_on_original: true

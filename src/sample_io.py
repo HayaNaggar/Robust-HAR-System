@@ -1,4 +1,4 @@
-"""Reading test-style sample files (shared by infer.py and src.data). Owner: Ruaa.
+"""Reading test-style sample files (shared by infer.py and src.data).
 
 Test directory format (spec section 9.1): ``1.csv, 2.csv, ..., N.csv``, one sample per file.
 Observed format of the shipped eval files: a header row ``0,1,...,560`` and one data row,
