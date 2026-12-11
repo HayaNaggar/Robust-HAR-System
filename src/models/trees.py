@@ -1,4 +1,4 @@
-"""Tree ensembles (owner: Farah): RandomForest, XGBoost, LightGBM.
+"""Tree ensembles (owner: Farah): RandomForest, ExtraTrees, XGBoost, LightGBM.
 
 xgboost / lightgbm are optional imports: if one is missing its models are simply not
 registered (a warning is printed) so the rest of the repo keeps working.
@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import warnings
 
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.ensemble import ExtraTreesClassifier, RandomForestClassifier
 
 from src.config import get_seed
 
@@ -29,10 +29,19 @@ def make_rf(random_state: int | None = None, n_estimators: int = 100, n_jobs: in
     return RandomForestClassifier(n_estimators=n_estimators, n_jobs=n_jobs, random_state=rs, **params)
 
 
+def make_extratrees(random_state: int | None = None, n_estimators: int = 100, n_jobs: int = -1,
+                    **params):
+    """Extremely randomised trees: like RF, but each split point is drawn at random (then the
+    best of those random splits is kept), so decisions depend less on exact thresholds."""
+    rs = get_seed() if random_state is None else random_state
+    return ExtraTreesClassifier(n_estimators=n_estimators, n_jobs=n_jobs, random_state=rs, **params)
+
+
 RF_GRID = {"model__n_estimators": [100, 300], "model__max_depth": [None, 20, 10],
            "model__min_samples_leaf": [1, 3]}
+EXTRATREES_GRID = RF_GRID
 
-MODELS = {"rf": (make_rf, RF_GRID)}
+MODELS = {"rf": (make_rf, RF_GRID), "extratrees": (make_extratrees, EXTRATREES_GRID)}
 
 try:
     from xgboost import XGBClassifier

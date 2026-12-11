@@ -1,4 +1,4 @@
-"""Preprocessing transformers (owner: Asmahan). Used as the "preprocess" pipeline step.
+"""Preprocessing transformers. Used as the "preprocess" pipeline step.
 
 **CONSTRAINT (docs/CONTRACTS.md): everything here must be a fitted transformer that works on a
 SINGLE ROW at inference time. The test devices are unseen, so no per-device statistics may be
@@ -8,22 +8,6 @@ statistics computed within one row (per-sample normalisation) are fine.
 Each registry entry is ``name -> factory(**params)``; the name is what goes into
 configs/final.yaml and into the ``preprocess`` column of results/experiments.csv.
 
-TODO (Asmahan, member 1). Workload items in this file:
-- Calibration-offset handling (7 h): per-sample / per-device standardisation, mean removal
-  -> transformer + comparison.
-  * current data: columns 15-135 carry a +12.5 offset on Device_A; columns 65-265 carry noise
-    on BOTH devices whose level follows the class label (a shortcut that LODO cannot expose).
-    ``BlockCenterDrop`` (registry names ``block_fix*``) handles both. It only knows these
-    blocks, so pair it with block augmentation (src/augment.py) for unseen devices
-  * per-device standardisation is allowed as a TRAINING-ONLY step; the test-time path must
-    stay single-row (docs/CONTRACTS.md section 2)
-- Robust scaling + outliers (5 h): RobustScaler, QuantileTransformer, outlier
-  detection/clipping -> transformer + comparison (watch per-row latency)
-- Package preprocessing as one Pipeline step used by everyone and by infer.py (3 h): every
-  final option registered in PREPROCESSORS and passing tests/test_pipeline_contract.py
-- comparison/ablation: experiments/ablation_scaling.py (none / standard / robust /
-  clip+robust / per-sample) under LODO, logged to results/experiments.csv; this becomes
-  the robustness ablation table in the report
 """
 from __future__ import annotations
 
@@ -94,6 +78,62 @@ class BlockCenterDrop(TransformerMixin, BaseEstimator):
         return X[:, self.keep_]
 
 
+class BlockOffsetCorrector(TransformerMixin, BaseEstimator):
+    """Generic, position-free offset repair for ONE row at a time (does not need to know where
+    a device is damaged).
+
+    fit: learn each column's training median and a "normal range" per column
+    (training [0.5%, 99.5%] quantiles, widened by ``margin`` x their width).
+    transform, per row:
+      1. flag cells outside the normal range, positive and negative excursions separately;
+      2. join flagged cells that are at most ``gap`` columns apart into one run (an offset
+         usually hits a contiguous block, and a few cells of the block may stay in range);
+      3. for every run with at least ``min_len`` flagged cells, estimate the offset as the
+         median of (value - training median) over the whole run and subtract it from the run.
+    Offsets too small to leave the normal range are NOT detected; clipping and augmentation
+    have to cover those.
+    """
+
+    def __init__(self, margin: float = 0.5, gap: int = 8, min_len: int = 5):
+        self.margin = margin
+        self.gap = gap
+        self.min_len = min_len
+
+    def fit(self, X, y=None):
+        X = validate_data(self, X, reset=True, dtype=np.float64)
+        self.median_ = np.median(X, axis=0)
+        lo, hi = np.quantile(X, [0.005, 0.995], axis=0)
+        width = hi - lo
+        self.lower_ = lo - self.margin * width
+        self.upper_ = hi + self.margin * width
+        return self
+
+    def transform(self, X):
+        from scipy import ndimage
+
+        check_is_fitted(self, "median_")
+        X = validate_data(self, X, reset=False, dtype=np.float64, copy=True)
+        resid = X - self.median_
+        outside = (X > self.upper_) | (X < self.lower_)
+        horizontal = np.array([[0, 0, 0], [1, 1, 1], [0, 0, 0]], bool)  # never join two rows
+        for sign in (1.0, -1.0):
+            flagged = outside & (np.sign(resid) == sign)
+            if not flagged.any():
+                continue
+            runs = ndimage.binary_closing(flagged, structure=np.ones((1, self.gap + 1), bool))
+            runs |= flagged
+            labels, n = ndimage.label(runs, structure=horizontal)
+            idx = np.arange(1, n + 1)
+            n_flagged = np.asarray(ndimage.sum(flagged, labels, idx))
+            offset = np.asarray(ndimage.median(resid, labels, idx), dtype=np.float64)
+            per_label = np.zeros(n + 1)
+            ok = n_flagged >= self.min_len
+            per_label[1:][ok] = offset[ok]
+            X -= per_label[labels]
+            resid = X - self.median_
+        return X
+
+
 class QuantileClipper(TransformerMixin, BaseEstimator):
     """Clip each feature to training quantiles [lower_q, upper_q] (outlier control)."""
 
@@ -154,6 +194,23 @@ def make_block_fix_clip_robust(lower_q: float = 0.005, upper_q: float = 0.995):
                      ("scale", RobustScaler())])
 
 
+def make_block_fix_corr_clip_robust(lower_q: float = 0.005, upper_q: float = 0.995,
+                                    margin: float = 0.5, gap: int = 8, min_len: int = 5):
+    """Known damage (block_fix) + generic repair for damage anywhere else."""
+    return Pipeline([("fix", BlockCenterDrop()),
+                     ("correct", BlockOffsetCorrector(margin, gap, min_len)),
+                     ("clip", QuantileClipper(lower_q, upper_q)), ("scale", RobustScaler())])
+
+
+def make_drop_corr_clip_robust(lower_q: float = 0.005, upper_q: float = 0.995,
+                               margin: float = 0.5, gap: int = 8, min_len: int = 5):
+    """Drop the shortcut-noise columns only; the generic corrector must find the offset itself
+    (tests whether we need to know WHERE the damage is)."""
+    return Pipeline([("fix", BlockCenterDrop(center_columns=(), drop_columns=NOISE_COLUMNS)),
+                     ("correct", BlockOffsetCorrector(margin, gap, min_len)),
+                     ("clip", QuantileClipper(lower_q, upper_q)), ("scale", RobustScaler())])
+
+
 PREPROCESSORS = {
     "none": make_none,
     "standard": make_standard,
@@ -165,4 +222,6 @@ PREPROCESSORS = {
     "block_fix_standard": make_block_fix_standard,
     "block_fix_robust": make_block_fix_robust,
     "block_fix_clip_robust": make_block_fix_clip_robust,
+    "block_fix_corr_clip_robust": make_block_fix_corr_clip_robust,
+    "drop_corr_clip_robust": make_drop_corr_clip_robust,
 }

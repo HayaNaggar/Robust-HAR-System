@@ -60,3 +60,24 @@ def test_results_log_roundtrip(tmp_path, small_arrays):
     assert json.loads(df.loc[0, "per_device_accuracy"]).keys() == {"Device_A", "Device_B"}
     with pytest.raises(ValueError):
         append_result("someone", "linear", "lda", "standard", "none", "lodo", m, path=path)
+
+
+@pytest.mark.parametrize("scenario_set", ["dev", "final"])
+def test_robustness_report_via_fold_callback(small_arrays, scenario_set):
+    from functools import partial
+
+    from src.robustness import SCENARIO_SETS, robustness_report
+
+    X, y, g = small_arrays
+    cb = partial(robustness_report, n_devices=2, scenario_set=scenario_set)
+    m = evaluate(build_pipeline("standard", "none", "logreg"), X, y, g, protocol="lodo",
+                 timing_rows=5, fold_callback=cb)
+    expected = ["clean", "shortcut_broken", *SCENARIO_SETS[scenario_set], "ALL_simulated"]
+    for report in m["fold_extra"].values():
+        assert [r["scenario"] for r in report] == expected
+        assert all(r["acc_worst"] <= r["acc_p10"] for r in report)
+        assert {r["scenario_set"] for r in report} == {scenario_set}
+    # same seed -> identical fake phones -> identical scores
+    again = evaluate(build_pipeline("standard", "none", "logreg"), X, y, g, protocol="lodo",
+                     timing_rows=5, fold_callback=cb)
+    assert again["fold_extra"] == m["fold_extra"]

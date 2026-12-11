@@ -38,38 +38,66 @@ def simulate_device(X: np.ndarray, rng: np.random.Generator, gain_std: float = 0
     return X
 
 
+def random_block(rng: np.random.Generator, d: int, width: tuple[int, int]) -> tuple[slice, int]:
+    """A random contiguous block of columns: (slice, width), width drawn from ``width``."""
+    lo, hi = min(width[0], d), min(width[1], d)
+    w = int(rng.integers(lo, hi + 1))
+    start = int(rng.integers(0, d - w + 1))
+    return slice(start, start + w), w
+
+
+def random_signed(rng: np.random.Generator, lo: float, hi: float) -> float:
+    """Random value with magnitude in [lo, hi] and random sign (lo=0: uniform(-hi, hi))."""
+    if lo == 0:
+        return float(rng.uniform(-hi, hi))
+    return float(rng.uniform(lo, hi) * rng.choice([-1.0, 1.0]))
+
+
 def simulate_block_damage(X: np.ndarray, rng: np.random.Generator, offset_max: float = 20.0,
                           block_noise_max: float = 5.0, gain_range: float = 0.2,
                           drift_max: float = 1.0, block_width: tuple[int, int] = (40, 200),
-                          p: float = 0.7) -> np.ndarray:
-    """Return a copy of X where every ROW gets its own random damage, in raw feature units.
+                          p: float = 0.7, offset_min: float = 0.0, drift_min: float = 0.0,
+                          block_noise_min: float = 0.0, n_offset_blocks: int = 1,
+                          per_device: bool = False) -> np.ndarray:
+    """Return a damaged copy of X, in raw feature units.
 
     Each of these is applied with probability ``p``: gain on the whole row (1 +- gain_range);
-    one offset on a random contiguous block; a linear drift (0 to +-drift_max) across a block;
-    Gaussian noise with a random level on a block. Labels are never used, so the noise level
-    carries no class information.
+    ``n_offset_blocks`` offsets, each on its own random contiguous block (magnitude in
+    [offset_min, offset_max], random sign); a linear drift across a block (end value magnitude
+    in [drift_min, drift_max]); Gaussian noise on a block (level in [block_noise_min,
+    block_noise_max]). Labels are never used, so the noise level carries no class information.
+
+    ``per_device=False`` (augmentation): every ROW draws its own damage.
+    ``per_device=True`` (robustness tests): the damage is drawn ONCE and applied to every row,
+    like one phone's calibration; only the noise values differ per row.
+    With the defaults the output is identical to the original per-row version.
     """
     X = np.array(X, dtype=np.float64, copy=True)
     d = X.shape[1]
-    lo, hi = min(block_width[0], d), min(block_width[1], d)
 
     def block():
-        w = int(rng.integers(lo, hi + 1))
-        start = int(rng.integers(0, d - w + 1))
-        return slice(start, start + w), w
+        return random_block(rng, d, block_width)
 
-    for row in X:
+    def damage(Z):  # Z: 2-D view (one row, or all rows), changed in place
         if rng.random() < p:
-            row *= rng.uniform(1 - gain_range, 1 + gain_range)
-        if rng.random() < p:
-            s, _ = block()
-            row[s] += rng.uniform(-offset_max, offset_max)
-        if rng.random() < p:
-            s, w = block()
-            row[s] += np.linspace(0.0, rng.uniform(-drift_max, drift_max), w)
+            Z *= rng.uniform(1 - gain_range, 1 + gain_range)
+        for _ in range(n_offset_blocks):
+            if rng.random() < p:
+                s, _ = block()
+                Z[:, s] += random_signed(rng, offset_min, offset_max)
         if rng.random() < p:
             s, w = block()
-            row[s] += rng.normal(0.0, 1.0, w) * rng.uniform(0.0, block_noise_max)
+            Z[:, s] += np.linspace(0.0, random_signed(rng, drift_min, drift_max), w)
+        if rng.random() < p:
+            s, w = block()
+            Z[:, s] += rng.normal(0.0, 1.0, (len(Z), w)) * rng.uniform(block_noise_min,
+                                                                       block_noise_max)
+
+    if per_device:
+        damage(X)
+    else:
+        for i in range(len(X)):
+            damage(X[i:i + 1])
     return X
 
 
@@ -100,12 +128,20 @@ def augment_dataset(X, y, n_copies: int = 1, gain_std: float = 0.1, offset_std: 
 
 
 class AugmentWrapper(ClassifierMixin, BaseEstimator):
-    """Fit ``estimator`` on device-augmented data; predict with the fitted copy."""
+    """Fit ``estimator`` on device-augmented data; predict with the fitted copy.
+
+    ``fit_preprocess_on_original=True`` (needs a Pipeline whose first step is "preprocess"):
+    the preprocess step is fitted on the ORIGINAL rows only, so statistics such as the
+    corrector's "normal range", clip bounds and scaling describe clean data. The augmented
+    rows are then passed through that fitted step, and only the later steps (select, model)
+    are fitted on them. This mirrors test time: damaged row -> repair -> classify.
+    With False (default) the whole pipeline is fitted on original + augmented rows.
+    """
 
     def __init__(self, estimator, n_copies: int = 1, gain_std: float = 0.1,
                  offset_std: float = 0.1, noise_std: float = 0.01, columns=None,
                  random_state: int | None = None, mode: str = "feature",
-                 block_params: dict | None = None):
+                 block_params: dict | None = None, fit_preprocess_on_original: bool = False):
         self.estimator = estimator
         self.n_copies = n_copies
         self.gain_std = gain_std
@@ -115,15 +151,33 @@ class AugmentWrapper(ClassifierMixin, BaseEstimator):
         self.random_state = random_state
         self.mode = mode
         self.block_params = block_params
+        self.fit_preprocess_on_original = fit_preprocess_on_original
 
     def fit(self, X, y):
         Xa, ya = augment_dataset(X, y, self.n_copies, self.gain_std, self.offset_std,
                                  self.noise_std, self.columns, self.random_state,
                                  mode=self.mode, block_params=self.block_params)
-        self.estimator_ = clone(self.estimator).fit(Xa, ya)
+        if self.fit_preprocess_on_original:
+            self.estimator_ = self._fit_preprocess_first(X, y, Xa, ya)
+        else:
+            self.estimator_ = clone(self.estimator).fit(Xa, ya)
         self.classes_ = getattr(self.estimator_, "classes_", np.unique(y))
         self.n_features_in_ = np.asarray(X).shape[1]
         return self
+
+    def _fit_preprocess_first(self, X, y, Xa, ya):
+        est = clone(self.estimator)
+        steps = dict(getattr(est, "steps", []))
+        if "preprocess" not in steps or est.steps[0][0] != "preprocess":
+            raise ValueError("fit_preprocess_on_original needs a Pipeline whose first step is "
+                             "'preprocess' (use src.pipeline.build_pipeline)")
+        pre = steps["preprocess"]
+        if pre in (None, "passthrough"):
+            return est.fit(Xa, ya)
+        pre.fit(X, y)  # clean statistics only
+        # est[1:] is a view sharing the step objects, so fitting it fits them inside est
+        est[1:].fit(pre.transform(Xa), ya)
+        return est
 
     def predict(self, X):
         return self.estimator_.predict(X)

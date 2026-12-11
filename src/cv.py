@@ -14,6 +14,7 @@ import numpy as np
 from sklearn.base import clone
 from sklearn.metrics import accuracy_score, f1_score
 from sklearn.model_selection import LeaveOneGroupOut, StratifiedKFold
+from threadpoolctl import threadpool_limits
 
 from src.config import cv_config
 from src.pipeline import n_features_after_preprocessing, optimise_for_single_row
@@ -43,22 +44,27 @@ def get_splits(protocol: str, X, y, groups, n_splits: int | None = None,
 
 
 def time_single_rows(fitted, X_rows: np.ndarray) -> np.ndarray:
-    """Predict one row at a time like infer.py and return per-row latency in ms."""
+    """Predict one row at a time like infer.py and return per-row latency in ms.
+
+    Runs with every BLAS/OpenMP pool limited to 1 thread, like the Dockerfile
+    (OMP_NUM_THREADS=1), so laptop timings match the graded container."""
     if len(X_rows) == 0:
         return np.array([])
-    fitted.predict(X_rows[:1])  # warm-up (infer.py also warms up before its loop)
     out = np.empty(len(X_rows))
-    for i in range(len(X_rows)):
-        row = X_rows[i:i + 1]
-        t0 = time.perf_counter()
-        fitted.predict(row)
-        out[i] = (time.perf_counter() - t0) * 1000.0
+    with threadpool_limits(limits=1):
+        fitted.predict(X_rows[:1])  # warm-up (infer.py also warms up before its loop)
+        for i in range(len(X_rows)):
+            row = X_rows[i:i + 1]
+            t0 = time.perf_counter()
+            fitted.predict(row)
+            out[i] = (time.perf_counter() - t0) * 1000.0
     return out
 
 
 def evaluate(pipeline, X, y, groups, protocol: str = "lodo", seed: int | None = None,
              timing_rows: int | None = None, n_splits: int | None = None,
-             return_predictions: bool = False, verbose: bool = False) -> dict:
+             return_predictions: bool = False, verbose: bool = False,
+             fold_callback=None) -> dict:
     """Run ``protocol`` on an UNFITTED estimator and return a metrics dict.
 
     Keys: protocol, n_folds, accuracy (mean over folds), accuracy_std, macro_f1 (mean over
@@ -66,6 +72,9 @@ def evaluate(pipeline, X, y, groups, protocol: str = "lodo", seed: int | None = 
     infer_ms_per_sample (mean of one-row predicts on a fixed subset of the last fold's test
     rows), infer_ms_p95, fit_time_s (mean per fold), n_features_selected.
     With ``return_predictions=True`` also ``oof_pred`` (out-of-fold prediction for every row).
+    ``fold_callback(fitted, X_test, y_test)``, if given, runs after every fold on that fold's
+    fitted model; its return values are collected in ``fold_extra`` (fold name -> value). Used by
+    src/robustness.py so extra tests reuse the same fit.
     """
     cfg = cv_config()
     seed = cfg["seed"] if seed is None else seed
@@ -76,7 +85,7 @@ def evaluate(pipeline, X, y, groups, protocol: str = "lodo", seed: int | None = 
 
     splits = get_splits(protocol, X, y, groups, n_splits=n_splits, seed=seed)
     oof = np.full(len(y), -1, dtype=np.int64)
-    fold_scores, fit_times = [], []
+    fold_scores, fit_times, fold_extra = [], [], {}
     fitted = None
     test_idx_last = None
     for name, tr, te in splits:
@@ -93,6 +102,8 @@ def evaluate(pipeline, X, y, groups, protocol: str = "lodo", seed: int | None = 
         if verbose:
             print(f"  [{protocol}] {name}: acc={acc:.4f} macro_f1={f1:.4f} "
                   f"fit={fit_times[-1]:.1f}s")
+        if fold_callback is not None:
+            fold_extra[name] = fold_callback(est, X[te], y[te])
         fitted, test_idx_last = est, te
 
     per_device = {}
@@ -120,6 +131,8 @@ def evaluate(pipeline, X, y, groups, protocol: str = "lodo", seed: int | None = 
         "fit_time_s": float(np.mean(fit_times)),
         "n_features_selected": n_features_after_preprocessing(fitted, X[:1]),
     }
+    if fold_callback is not None:
+        out["fold_extra"] = fold_extra
     if return_predictions:
         out["oof_pred"] = oof
     return out

@@ -81,3 +81,23 @@ def test_augment_wrapper_unwraps_to_pipeline(small_arrays):
     inner = unwrap(est)
     assert isinstance(inner, Pipeline)
     np.testing.assert_array_equal(inner.predict(X[:10]), est.predict(X[:10]))
+
+
+def test_augment_fit_preprocess_on_original(small_arrays):
+    """The preprocess step must see ONLY the original rows (clean statistics); the model is
+    still trained on original + augmented rows."""
+    X, y, _ = small_arrays
+    aug = {"n_copies": 2, "mode": "block", "fit_preprocess_on_original": True}
+    est = build_pipeline("standard", "none", "logreg", augment=aug).fit(X, y)
+    inner = unwrap(est)
+    np.testing.assert_allclose(inner.named_steps["preprocess"].mean_, X.astype(np.float64).mean(axis=0),
+                               rtol=1e-6, atol=1e-6)
+    assert inner.named_steps["model"].n_features_in_ == X.shape[1]
+    np.testing.assert_array_equal(inner.predict(X[:10]), est.predict(X[:10]))
+    joblib.load(io.BytesIO(_dumps(inner))).predict(X[:1])  # still one picklable Pipeline
+
+
+def _dumps(obj) -> bytes:
+    buf = io.BytesIO()
+    joblib.dump(obj, buf)
+    return buf.getvalue()
