@@ -134,12 +134,20 @@ def augment_dataset(X, y, n_copies: int = 1, gain_std: float = 0.1, offset_std: 
 
 
 class AugmentWrapper(ClassifierMixin, BaseEstimator):
-    """Fit ``estimator`` on device-augmented data; predict with the fitted copy."""
+    """Fit ``estimator`` on device-augmented data; predict with the fitted copy.
+
+    ``fit_preprocess_on_original=True`` (Ruaa, ruaa-trial 26d0853; needs a Pipeline whose first
+    step is "preprocess"): the preprocess step is fitted on the ORIGINAL rows only, so its
+    statistics (the corrector's normal range, clip bounds, scaling) describe clean data. The
+    augmented rows are then passed through that fitted step, and only the later steps (select,
+    model) are fitted on them. This mirrors test time: damaged row -> repair -> classify.
+    With False (default) the whole pipeline is fitted on original + augmented rows.
+    """
 
     def __init__(self, estimator, n_copies: int = 1, gain_std: float = 0.1,
                  offset_std: float = 0.1, noise_std: float = 0.01, columns=None,
                  random_state: int | None = None, mode: str = "feature",
-                 block_params: dict | None = None):
+                 block_params: dict | None = None, fit_preprocess_on_original: bool = False):
         self.estimator = estimator
         self.n_copies = n_copies
         self.gain_std = gain_std
@@ -149,15 +157,32 @@ class AugmentWrapper(ClassifierMixin, BaseEstimator):
         self.random_state = random_state
         self.mode = mode
         self.block_params = block_params
+        self.fit_preprocess_on_original = fit_preprocess_on_original
 
     def fit(self, X, y):
         Xa, ya = augment_dataset(X, y, self.n_copies, self.gain_std, self.offset_std,
                                  self.noise_std, self.columns, self.random_state,
                                  mode=self.mode, block_params=self.block_params)
-        self.estimator_ = clone(self.estimator).fit(Xa, ya)
+        if self.fit_preprocess_on_original:
+            self.estimator_ = self._fit_preprocess_first(X, y, Xa, ya)
+        else:
+            self.estimator_ = clone(self.estimator).fit(Xa, ya)
         self.classes_ = getattr(self.estimator_, "classes_", np.unique(y))
         self.n_features_in_ = np.asarray(X).shape[1]
         return self
+
+    def _fit_preprocess_first(self, X, y, Xa, ya):
+        est = clone(self.estimator)
+        if not getattr(est, "steps", None) or est.steps[0][0] != "preprocess":
+            raise ValueError("fit_preprocess_on_original needs a Pipeline whose first step is "
+                             "'preprocess' (use src.pipeline.build_pipeline)")
+        pre = est.steps[0][1]
+        if pre in (None, "passthrough"):
+            return est.fit(Xa, ya)
+        pre.fit(np.asarray(X, dtype=np.float64), y)  # clean statistics only
+        # est[1:] is a view sharing the step objects, so fitting it fits them inside est
+        est[1:].fit(pre.transform(Xa), ya)
+        return est
 
     def predict(self, X):
         return self.estimator_.predict(X)

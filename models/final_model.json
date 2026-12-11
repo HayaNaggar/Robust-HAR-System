@@ -1,15 +1,18 @@
 {
-  "name": "lgbm_blockfix_wideaug",
+  "name": "lgbm_c2_corrector_strongaug",
   "config": {
-    "name": "lgbm_blockfix_wideaug",
-    "evidence": "2026-12-11T13:27:11",
+    "name": "lgbm_c2_corrector_strongaug",
+    "evidence": null,
     "train_groups": [
       "Device_A",
       "Device_B"
     ],
     "preprocess": {
-      "name": "block_fix_clip_robust",
-      "params": {}
+      "name": "block_fix_corr_clip_robust",
+      "params": {
+        "lower_q": 0.05,
+        "upper_q": 0.95
+      }
     },
     "select": {
       "name": "none",
@@ -26,7 +29,14 @@
     },
     "augment": {
       "n_copies": 10,
-      "mode": "wide"
+      "mode": "wide",
+      "block_params": {
+        "offset_max": 30,
+        "block_noise_max": 8,
+        "gain_range": 0.4,
+        "drift_max": 2
+      },
+      "fit_preprocess_on_original": true
     }
   },
   "trained_on": [
@@ -35,10 +45,10 @@
   ],
   "n_rows": 7209,
   "n_features": 561,
-  "fit_time_s": 81.013,
+  "fit_time_s": 143.84,
   "train_accuracy": 1.0,
-  "git_commit": "e995d78-dirty",
-  "created": "2026-12-11T13:38:57",
+  "git_commit": "15d357a-dirty",
+  "created": "2026-12-12T00:41:55",
   "versions": {
     "python": "3.13.5",
     "numpy": "2.2.6",
