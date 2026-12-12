@@ -1,0 +1,187 @@
+<!doctype html>
+<!-- Hugging Face Static Space. The model runs in the visitor's browser: Pyodide 0.27.3 (Python in
+     WebAssembly) loads numpy / scipy / scikit-learn 1.6.1 / lightgbm 4.5.0 from its own package
+     set, then this page copies app.py, portable_model.py, src/ and models/ into it.
+     scikit-learn / lightgbm differ from training, which is why the model ships as the exported,
+     version-independent copy (portable_model.py), verified identical by scripts/build_hf_space.py. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Robust HAR: activity from smartphone sensor features</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.27.3/full/pyodide.js"></script>
+</head>
+<body>
+<div class="page">
+  <div class="har-header">
+    <h1>Robust Human Activity Recognition</h1>
+    <p>Tells what a person is doing from one window of smartphone accelerometer and gyroscope
+    features, and is trained to stay accurate on phones it has never seen: calibration offsets,
+    sensitivity differences, drift and noise.</p>
+    <div class="har-tags"><span>LightGBM pipeline</span><span>561 features per sample</span>
+      <span>6 activities</span><span>runs in your browser</span></div>
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+      <label class="drop" id="drop">
+        <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"
+          stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="t">Drop CSV files here</div>
+        <div class="s">or click to choose</div>
+        <input id="files" type="file" accept=".csv" multiple hidden />
+      </label>
+      <div class="filelist" id="filelist"></div>
+      <div class="hint">Test format: <code>1.csv, 2.csv, …</code> with header <code>0..560</code> and one
+        row each, or one CSV with many rows. A <code>target</code> column, if present, marks each
+        prediction correct or wrong. Files never leave your computer.</div>
+
+      <details class="sim">
+        <summary>Simulate a miscalibrated phone</summary>
+        <div class="hint" style="margin-top:8px">Changes a block of columns to <i>value × gain + offset</i>
+          before predicting, like a phone whose sensors are calibrated differently.</div>
+        <div class="slider"><span>Offset</span><output id="offset_v">0</output>
+          <input id="offset" type="range" min="-30" max="30" step="0.5" value="0" /></div>
+        <div class="slider"><span>Gain</span><output id="gain_v">1</output>
+          <input id="gain" type="range" min="0.5" max="1.5" step="0.05" value="1" /></div>
+        <div class="slider"><span>First column</span><output id="start_v">300</output>
+          <input id="start" type="range" min="0" max="560" step="1" value="300" /></div>
+        <div class="slider"><span>Number of columns</span><output id="width_v">100</output>
+          <input id="width" type="range" min="1" max="561" step="1" value="100" /></div>
+      </details>
+
+      <div class="buttons">
+        <button id="clear">Clear</button>
+        <button id="run" class="primary" disabled>Predict</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="status" id="status"><span id="status_t">Loading…</span>
+        <div class="bar"><span id="status_b"></span></div></div>
+      <div id="results"></div>
+    </div>
+  </div>
+
+  <details class="table" id="tablebox" hidden>
+    <summary>All predictions (table and results.txt)</summary>
+    <div class="table-actions"><button id="download">Download results.txt</button></div>
+    <div class="tablewrap" id="table"></div>
+  </details>
+
+  <div class="har-footer">Each row is timed on its own, as in infer.py (here inside your browser,
+    so slower than native). Classes: 0 Walking · 1 Walking upstairs · 2 Walking downstairs ·
+    3 Sitting · 4 Standing · 5 Laying.</div>
+</div>
+
+<script>
+const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.3/full/";
+const FILES = ["app.py", "portable_model.py", "src/__init__.py", "src/preprocess.py", "src/sample_io.py",
+               "models/preprocess.json", "models/model.txt.gz"];
+const $ = (id) => document.getElementById(id);
+let py = null, app = null, chosen = [], lastResults = "", running = false;
+
+function status(text, frac, error = false) {
+  $("status").hidden = false;
+  $("status").classList.toggle("error", error);
+  $("status_t").textContent = text;
+  $("status_b").style.width = `${Math.round(100 * frac)}%`;
+}
+
+async function boot() {
+  try {
+    status("Loading Python in your browser (the first visit takes longer)…", 0.1);
+    py = await loadPyodide({ indexURL: PYODIDE });
+    status("Loading numpy, scikit-learn and LightGBM…", 0.35);
+    await py.loadPackage(["numpy", "scipy", "scikit-learn", "lightgbm"]);
+    status("Downloading the model…", 0.7);
+    py.FS.mkdirTree("/app/src");
+    py.FS.mkdirTree("/app/models");
+    await Promise.all(FILES.map(async (f) => {
+      const r = await fetch(f);
+      if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`);
+      py.FS.writeFile(`/app/${f}`, new Uint8Array(await r.arrayBuffer()));
+    }));
+    status("Starting the model…", 0.9);
+    await py.runPythonAsync("import os, sys\nos.chdir('/app')\nsys.path.insert(0, '/app')\nimport app");
+    app = py.pyimport("app");
+    $("results").innerHTML = app.legend_html();
+    $("status").hidden = true;
+    $("run").disabled = chosen.length === 0;
+    if (chosen.length) run();
+  } catch (e) {
+    console.error(e);
+    status(`Could not start: ${e.message}`, 1, true);
+  }
+}
+
+function choose(fileList) {
+  chosen = [...fileList].filter((f) => f.name.toLowerCase().endsWith(".csv"))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));   // 1, 2, ..., 10
+  $("filelist").textContent = chosen.length
+    ? `${chosen.length} file${chosen.length > 1 ? "s" : ""}: ${chosen.map((f) => f.name).join(", ")}` : "";
+  $("run").disabled = !app || chosen.length === 0;
+  if (app && chosen.length) run();
+}
+
+async function run() {
+  if (!app || !chosen.length || running) return;
+  running = true;
+  $("run").disabled = true;
+  $("run").textContent = "Predicting…";
+  await new Promise((r) => setTimeout(r, 30));            // let the button repaint first
+  const dir = `/upload/${Date.now()}`;
+  try {
+    py.FS.mkdirTree(dir);
+    for (const f of chosen) py.FS.writeFile(`${dir}/${f.name}`, new Uint8Array(await f.arrayBuffer()));
+    const paths = py.toPy(chosen.map((f) => `${dir}/${f.name}`));
+    const out = JSON.parse(app.predict_json(paths, +$("offset").value, +$("gain").value,
+                                            +$("start").value, +$("width").value));
+    paths.destroy();
+    $("results").innerHTML = out.html;
+    $("table").innerHTML = out.table;
+    lastResults = out.results;
+    $("tablebox").hidden = !out.table;
+  } catch (e) {
+    console.error(e);
+    status(`Prediction failed: ${e.message}`, 1, true);
+  } finally {
+    for (const f of chosen) { try { py.FS.unlink(`${dir}/${f.name}`); } catch (_) {} }
+    running = false;
+    $("run").disabled = false;
+    $("run").textContent = "Predict";
+  }
+}
+
+function clearAll() {
+  chosen = [];
+  $("files").value = "";
+  $("filelist").textContent = "";
+  $("tablebox").hidden = true;
+  $("run").disabled = true;
+  if (app) $("results").innerHTML = app.legend_html();
+}
+
+$("files").addEventListener("change", (e) => choose(e.target.files));
+const drop = $("drop");
+["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => choose(e.dataTransfer.files));
+$("run").addEventListener("click", run);
+$("clear").addEventListener("click", clearAll);
+$("download").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lastResults], { type: "text/plain" }));
+  a.download = "results.txt";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+for (const id of ["offset", "gain", "start", "width"]) {
+  $(id).addEventListener("input", () => { $(`${id}_v`).textContent = $(id).value; });
+  $(id).addEventListener("change", run);                  // re-predict when a slider is released
+}
+boot();
+</script>
+</body>
+</html>
