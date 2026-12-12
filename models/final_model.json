@@ -1,14 +1,14 @@
 {
-  "name": "lgbm_c2_corrector_strongaug",
+  "name": "lgbm_g3_rowshift",
   "config": {
-    "name": "lgbm_c2_corrector_strongaug",
-    "evidence": null,
+    "name": "lgbm_g3_rowshift",
+    "evidence": "2026-12-12T09:58:44",
     "train_groups": [
       "Device_A",
       "Device_B"
     ],
     "preprocess": {
-      "name": "block_fix_corr_clip_robust",
+      "name": "block_fix_corr_shift_clip_robust",
       "params": {
         "lower_q": 0.05,
         "upper_q": 0.95
@@ -36,7 +36,16 @@
         "gain_range": 0.4,
         "drift_max": 2
       },
-      "fit_preprocess_on_original": true
+      "fit_preprocess_on_original": true,
+      "row_params": {
+        "shift_max": 1.0,
+        "shift_p": 0.5,
+        "noise_range": [
+          0.02,
+          0.2
+        ],
+        "noise_p": 0.3
+      }
     }
   },
   "trained_on": [
@@ -45,10 +54,10 @@
   ],
   "n_rows": 7209,
   "n_features": 561,
-  "fit_time_s": 143.84,
+  "fit_time_s": 474.965,
   "train_accuracy": 1.0,
-  "git_commit": "15d357a-dirty",
-  "created": "2026-12-12T00:41:55",
+  "git_commit": "dbfd9bf-dirty",
+  "created": "2026-12-12T10:07:07",
   "versions": {
     "python": "3.13.5",
     "numpy": "2.2.6",

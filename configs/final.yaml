@@ -1,22 +1,22 @@
 # The ONE pipeline that train.py fits and ships as models/final_model.pkl.
 # Every value here must point to a row in results/experiments.csv (put the row's
 # timestamp in `evidence` at freeze time).
-name: lgbm_c2_corrector_strongaug
+name: lgbm_g3_rowshift
 # Timestamp of the results/experiments.csv row from experiments/run_final_candidate.py.
-evidence: "2026-12-12T00:39:17"   # LODO 0.9827 (nested, 3 seeds: experiments/compare_combined_aug.py)
-# Why this model (Dec 2026): hybrid of Haya's pipeline (block fix, wide augmentation, tuned
-# LightGBM) and Ruaa's (BlockOffsetCorrector, clip 5/95 %, preprocessing fitted on clean rows,
-# stronger block damage). Chosen by experiments/compare_combined_aug.py: nested, 3 seeds, it beat
-# the previous final (lgbm_blockfix_wideaug) by +0.0052 on the training-device score, ahead on
-# every seed in both folds. Held-out device: LODO 0.9825 vs 0.9817; Ruaa's final damage set
-# p10 0.962 vs 0.954. Weak spot: scattered offsets (0.932 vs 0.949).
-# Previous final: preprocess block_fix_clip_robust, augment {n_copies: 10, mode: wide}.
+evidence: "2026-12-12T09:58:44"   # nested comparison: results/global_shift_*.csv
+# Why this model (Dec 2026): the previous final (C2: hybrid of Haya's and Ruaa's pipelines,
+# experiments/compare_combined_aug.py) dropped to 0.623 LODO when a whole row was shifted by +0.5
+# (experiments/stress_hidden.py): too small for BlockOffsetCorrector to see. This one adds
+# RowShiftRemover and whole-row shift/noise augmentation. Chosen by experiments/fix_global_shift.py:
+# nested, 3 seeds, rule fixed in advance. Held-out device: LODO 0.9834 vs 0.9827, whole row +0.5
+# 0.983 vs 0.623. Weak spots: 30% missing values (0.884 vs 0.894), strong noise on every feature (0.935).
+# Previous final (C2): preprocess block_fix_corr_clip_robust, augment without row_params.
 
 # Devices (groups from src.data.load_all) to fit on.
 train_groups: [Device_A, Device_B]
 
 preprocess:
-  name: block_fix_corr_clip_robust   # key in src.preprocess.PREPROCESSORS
+  name: block_fix_corr_shift_clip_robust   # key in src.preprocess.PREPROCESSORS
   params: {lower_q: 0.05, upper_q: 0.95}
 select:
   name: none            # key in src.features.SELECTORS
@@ -28,9 +28,11 @@ model:
 # Device-simulation augmentation (src.augment.AugmentWrapper), training only.
 # 10 copies: even copies get block damage with Ruaa's "stronger" settings, odd copies get lighter
 # block damage + one of scattered offsets / dead block / spikes / block gain ("wide").
+# row_params: whole-row shift (half of the augmented rows) and noise on every feature (30%).
 # fit_preprocess_on_original: preprocessing is fitted on the original rows only (Ruaa).
 augment:
   n_copies: 10
   mode: wide
   block_params: {offset_max: 30, block_noise_max: 8, gain_range: 0.4, drift_max: 2}
   fit_preprocess_on_original: true
+  row_params: {shift_max: 1.0, shift_p: 0.5, noise_range: [0.02, 0.2], noise_p: 0.3}

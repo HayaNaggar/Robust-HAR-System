@@ -59,19 +59,41 @@ def read_sample_csv(path: str | Path, label_column: str = "target",
     - if there is no header and ``n_features`` is given and the row has exactly one extra
       value, the last value is assumed to be a label and dropped
     """
-    with open(path, encoding="utf-8") as f:
+    with open(path, encoding="utf-8-sig") as f:
         lines = [ln.strip() for ln in f.read().splitlines() if ln.strip()]
     if not lines:
         raise ValueError(f"Empty sample file: {path}")
+    sep = _separator(lines[-1])
+    rows = [[t.strip() for t in ln.split(sep)] for ln in lines]
+    # trailing separator ("1,2,3,") -> drop the empty last token (a missing last value is
+    # padded back as NaN by infer.py, so nothing is lost)
+    rows = [r[:-1] if len(r) > 1 and r[-1] == "" else r for r in rows]
     header = None
-    first = [t.strip() for t in lines[0].split(",")]
-    if _is_header(first):
-        header, lines = first, lines[1:]
-    if not lines:
+    if _is_header(rows[0]):
+        header, rows = rows[0], rows[1:]
+    if not rows:
         raise ValueError(f"Sample file has a header but no data row: {path}")
-    arr = np.array([ln.split(",") for ln in lines], dtype=np.float32)
+    # empty cells / "nan" -> NaN (the model's FiniteGuard fills them from training medians)
+    arr = np.array([[t if t else "nan" for t in r] for r in rows], dtype=np.float32)
+    width = arr.shape[1]
     if header is not None and label_column in header:
         arr = np.delete(arr, header.index(label_column), axis=1)
-    elif header is None and n_features is not None and arr.shape[1] == n_features + 1:
+    elif (header is not None and n_features is not None and width == n_features + 1
+          and header[0].lower() in _INDEX_NAMES):
+        arr = arr[:, 1:]  # pandas to_csv() index column: ",0,1,...,560" / "0,<values>"
+    elif header is None and n_features is not None and width == n_features + 1:
         arr = arr[:, :-1]
     return arr
+
+
+_INDEX_NAMES = {"", "unnamed: 0", "index", "id"}
+
+
+def _separator(line: str) -> str:
+    """Comma unless the line clearly uses another delimiter (semicolon, tab)."""
+    if "," in line:
+        return ","
+    for s in (";", "\t"):
+        if s in line:
+            return s
+    return ","

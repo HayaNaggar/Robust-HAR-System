@@ -11,8 +11,9 @@ configs/final.yaml and into the ``preprocess`` column of results/experiments.csv
 Current data: columns 15-135 carry a +12.5 offset on Device_A; columns 65-265 carry noise on
 both devices whose level follows the class label. ``BlockCenterDrop`` (registry names
 ``block_fix*``) handles both. ``BlockOffsetCorrector`` (Ruaa) additionally finds and removes
-offset blocks anywhere in a row; the final model uses ``block_fix_corr_clip_robust`` with
-block + wide augmentation (src/augment.py) for unseen devices.
+offset blocks anywhere in a row, and ``RowShiftRemover`` removes a shift of the whole row that
+is too small for the corrector to see. The final model uses ``block_fix_corr_shift_clip_robust``
+with block + wide + whole-row augmentation (src/augment.py) for unseen devices.
 """
 from __future__ import annotations
 
@@ -157,6 +158,34 @@ class BlockOffsetCorrector(TransformerMixin, BaseEstimator):
         return X
 
 
+class RowShiftRemover(TransformerMixin, BaseEstimator):
+    """Remove one constant shift shared by a whole row, whatever its size. Complements
+    BlockOffsetCorrector, which only reacts to values outside the normal range.
+
+    fit: learn each column's training median.
+    transform, per row: shift = median over the columns of (value - training median); subtract it.
+    ``skip_columns`` are positions in the INPUT of this step that are already centred per row
+    (BlockCenterDrop keeps columns 15-64 at positions 15-64), so a row shift never reaches them.
+    """
+
+    def __init__(self, skip_columns=OFFSET_ONLY_COLUMNS):
+        self.skip_columns = skip_columns
+
+    def fit(self, X, y=None):
+        X = validate_data(self, X, reset=True, dtype=np.float64)
+        self.median_ = np.median(X, axis=0)
+        self.cols_ = np.setdiff1d(np.arange(X.shape[1]), np.asarray(self.skip_columns, dtype=int))
+        return self
+
+    def transform(self, X):
+        check_is_fitted(self, "median_")
+        X = validate_data(self, X, reset=False, dtype=np.float64, copy=True)
+        if len(self.cols_):
+            X[:, self.cols_] -= np.median(X[:, self.cols_] - self.median_[self.cols_],
+                                          axis=1, keepdims=True)
+        return X
+
+
 class QuantileClipper(TransformerMixin, BaseEstimator):
     """Clip each feature to training quantiles [lower_q, upper_q] (outlier control)."""
 
@@ -220,10 +249,20 @@ def make_block_fix_clip_robust(lower_q: float = 0.005, upper_q: float = 0.995):
 def make_block_fix_corr_clip_robust(lower_q: float = 0.005, upper_q: float = 0.995,
                                     margin: float = 0.5, gap: int = 8, min_len: int = 5):
     """Known damage (block fix) + generic offset repair anywhere else (BlockOffsetCorrector),
-    then clip + robust scale. The final model uses lower_q=0.05, upper_q=0.95 and is fitted on
-    the original rows only (AugmentWrapper(fit_preprocess_on_original=True))."""
+    then clip + robust scale."""
     return Pipeline([("finite", FiniteGuard()), ("fix", BlockCenterDrop()),
                      ("correct", BlockOffsetCorrector(margin, gap, min_len)),
+                     ("clip", QuantileClipper(lower_q, upper_q)), ("scale", RobustScaler())])
+
+
+def make_block_fix_corr_shift_clip_robust(lower_q: float = 0.005, upper_q: float = 0.995,
+                                          margin: float = 0.5, gap: int = 8, min_len: int = 5):
+    """``block_fix_corr_clip_robust`` + RowShiftRemover after the corrector. The final model uses
+    lower_q=0.05, upper_q=0.95 and fits this on the original rows only
+    (AugmentWrapper(fit_preprocess_on_original=True))."""
+    return Pipeline([("finite", FiniteGuard()), ("fix", BlockCenterDrop()),
+                     ("correct", BlockOffsetCorrector(margin, gap, min_len)),
+                     ("shift", RowShiftRemover()),
                      ("clip", QuantileClipper(lower_q, upper_q)), ("scale", RobustScaler())])
 
 
@@ -239,4 +278,5 @@ PREPROCESSORS = {
     "block_fix_robust": make_block_fix_robust,
     "block_fix_clip_robust": make_block_fix_clip_robust,
     "block_fix_corr_clip_robust": make_block_fix_corr_clip_robust,
+    "block_fix_corr_shift_clip_robust": make_block_fix_corr_shift_clip_robust,
 }

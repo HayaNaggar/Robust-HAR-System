@@ -1,0 +1,33 @@
+group,scenario,in_aug,accuracy,worst_fold,macro_f1,error,drop_vs_baseline
+baseline,unseen device as-is (LODO),-,0.9827,0.9817,0.9832,,0.0
+device offset,A-block offset +5,yes,0.9827,0.9817,0.9832,,0.0
+device offset,A-block offset +25,yes,0.9827,0.9817,0.9832,,0.0
+device offset,A-block offset -12.5,yes,0.9827,0.9817,0.9832,,0.0
+device offset,A-block offset +60 (huge),no,0.9827,0.9817,0.9832,,0.0
+device offset,"A-block offset, random per row 0..30",yes,0.9827,0.9817,0.9832,,0.0
+moved offset,offset +12.5 on cols 300-420,yes,0.9825,0.9817,0.9831,,-0.0001
+moved offset,offset +12.5 on cols 440-560,yes,0.9689,0.9664,0.969,,-0.0137
+moved offset,offset +12.5 on cols 0-14 + 266-400,yes,0.9768,0.972,0.9771,,-0.0058
+moved offset,"3 random blocks x 40 cols, +-5..20 per row",no,0.9782,0.977,0.9787,,-0.0044
+moved offset,whole row offset +0.5,no,0.6233,0.5601,0.5849,,-0.3594
+moved offset,whole row offset +3,no,0.9556,0.9476,0.9546,,-0.027
+scale,whole row gain x0.8,no,0.9738,0.9712,0.9744,,-0.0089
+scale,whole row gain x1.25,no,0.9749,0.9714,0.9755,,-0.0078
+scale,block gain x1.5 on cols 300-420,yes,0.9832,0.9828,0.9838,,0.0006
+scale,sign flip cols 300-420 (axis inverted),no,0.9816,0.98,0.9821,,-0.0011
+noise,gaussian sd 0.05 everywhere,no,0.9653,0.9614,0.9663,,-0.0173
+noise,gaussian sd 0.2 everywhere,no,0.8928,0.8824,0.8942,,-0.0899
+noise,gaussian sd 2 on cols 300-450 (new noisy block),yes,0.9713,0.97,0.9721,,-0.0114
+noise,"noise-block sd 10 (cols 65-265, stronger)",yes,0.9827,0.9817,0.9832,,0.0
+noise,heavy-tailed t(2) x0.1 everywhere,no,0.9189,0.9145,0.9202,,-0.0638
+broken,5% values missing (NaN),no,0.9706,0.9678,0.9713,,-0.0121
+broken,30% values missing (NaN),no,0.8937,0.886,0.897,,-0.0889
+broken,dead sensor block cols 300-350 = 0,yes,0.9824,0.9814,0.9829,,-0.0003
+broken,block cols 300-350 missing (NaN),no,0.9832,0.9825,0.9838,,0.0006
+broken,10% random values = 0,no,0.9588,0.9575,0.9602,,-0.0239
+broken,1% spikes +-50,yes,0.9797,0.9781,0.9803,,-0.0029
+broken,values +-inf (0.5%),no,0.9811,0.9803,0.9816,,-0.0015
+precision,rounded to 2 decimals,no,0.9821,0.9811,0.9826,,-0.0006
+precision,rounded to 1 decimal,no,0.9725,0.9673,0.9732,,-0.0101
+combo,offset elsewhere + sd 0.1 noise + 5% NaN,no,0.9226,0.9212,0.9243,,-0.0601
+combo,A-block +25 + row gain x1.2 + spikes,no,0.9738,0.9712,0.9744,,-0.0089

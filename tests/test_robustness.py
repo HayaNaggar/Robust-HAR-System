@@ -87,7 +87,8 @@ def test_final_preprocessor_survives_broken_values(X561):
     np.testing.assert_allclose(step.transform(X561[3:6]), step.transform(X561)[3:6])
 
 
-@pytest.mark.parametrize("name", ["block_fix_clip_robust", "block_fix_corr_clip_robust"])
+@pytest.mark.parametrize("name", ["block_fix_clip_robust", "block_fix_corr_clip_robust",
+                                  "block_fix_corr_shift_clip_robust"])
 def test_preprocessors_survive_broken_values(X561, name):
     from src.preprocess import PREPROCESSORS
     step = PREPROCESSORS[name]().fit(X561)
@@ -121,3 +122,24 @@ def test_fit_preprocess_on_original_uses_clean_statistics(small_arrays):
     ref = clone(pre).fit(X)                           # same step fitted on the original rows only
     np.testing.assert_allclose(pre.named_steps["clip"].upper_, ref.named_steps["clip"].upper_)
     assert est.predict(X[:1]).shape == (1,)
+
+
+@pytest.mark.parametrize("shift", [0.5, -0.3, 3.0])
+def test_row_shift_is_removed_single_row(X561, shift):
+    """A constant shift of the whole row, inside or outside the normal range, has no effect."""
+    from src.preprocess import RowShiftRemover
+
+    pre = Pipeline([("fix", BlockCenterDrop()), ("shift", RowShiftRemover())]).fit(X561)
+    row = X561[:1]
+    np.testing.assert_allclose(pre.transform(row + shift), pre.transform(row), atol=1e-9)
+
+
+def test_row_damage_hits_only_the_copies(X561):
+    y = np.arange(12) % 6
+    kw = dict(n_copies=2, mode="wide", random_state=1)
+    plain, _ = augment_dataset(X561, y, **kw)
+    shifted, _ = augment_dataset(X561, y, row_params={"shift_p": 1.0, "noise_p": 0.0}, **kw)
+    np.testing.assert_array_equal(shifted[:12], plain[:12])  # originals untouched
+    diff = (shifted[12:] - plain[12:]).astype(np.float64)
+    assert (np.ptp(diff, axis=1) < 1e-4).all(), "one constant shift per row"
+    assert (np.abs(diff) <= 1.0 + 1e-4).all() and len(np.unique(diff[:, 0].round(3))) > 5

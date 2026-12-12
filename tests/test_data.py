@@ -59,6 +59,21 @@ def test_read_sample_csv_formats(tmp_path, content, expected):
     np.testing.assert_allclose(out[0], expected, rtol=1e-6)
 
 
+@pytest.mark.parametrize("content,expected", [
+    ("0,1,2\n0.5,1.5,2.5,\n", [0.5, 1.5, 2.5]),                # trailing comma
+    ("0;1;2\n0.5;1.5;2.5\n", [0.5, 1.5, 2.5]),                 # semicolon separated
+    (",0,1,2\n0,0.5,1.5,2.5\n", [0.5, 1.5, 2.5]),              # pandas index column first
+    ("﻿0,1,2\n0.5,1.5,2.5\n", [0.5, 1.5, 2.5]),           # UTF-8 BOM
+    ("0,1,2\n0.5,,2.5\n", [0.5, np.nan, 2.5]),                 # empty cell -> NaN
+])
+def test_read_sample_csv_messy_formats(tmp_path, content, expected):
+    p = tmp_path / "1.csv"
+    p.write_text(content, encoding="utf-8")
+    out = read_sample_csv(p, n_features=3)
+    assert out.shape == (1, 3)
+    np.testing.assert_allclose(out[0], expected, rtol=1e-6)
+
+
 @requires_real_data
 def test_real_data_shape():
     X, y, groups, names = load_all()
